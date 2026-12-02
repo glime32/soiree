@@ -87,6 +87,7 @@ function recu(sujet, texte) {
   try { d = texte ? JSON.parse(texte) : null } catch { return }
   if (d && Date.now() - (d.t || 0) > 8 * 3600e3) return;
   if (sujet === "etat" && !moi?.hote) {
+    if (d && vu && d.code === vu.code && (d.t || 0) < (vu.t || 0)) return;
     vu = d && d.code === moi?.code ? d : null;
     if (vu) {
       ui.attente = false;
@@ -95,8 +96,10 @@ function recu(sujet, texte) {
     render();
   } else if (sujet.startsWith("j/") && moi?.hote && st) {
     const id = sujet.slice(2);
-    if (d && d.id === id) vus.set(id, { p: d, t: Date.now(), frais: Date.now() - (d.t || 0) < 60000 });
-    else vus.delete(id);
+    if (d && d.id === id) {
+      if ((d.t || 0) < (vus.get(id)?.p.t || 0)) return;
+      vus.set(id, { p: d, t: Date.now(), frais: Date.now() - (d.t || 0) < 60000 });
+    } else vus.delete(id);
     lireJoueurs();
   }
 }
