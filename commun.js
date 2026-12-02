@@ -452,7 +452,9 @@ function render() {
   const gardes = {};
   for (const i of app.querySelectorAll("input[id]")) gardes[i.id] = i.value;
   const pos = actif && document.activeElement.selectionStart;
+  const presqueFinis = [...app.querySelectorAll("[data-fin]")].map(el => Number(el.dataset.fin)).filter(f => Math.abs(f - Date.now()) < 2000 && !bipes.has(f));
   app.innerHTML = typo(!moi ? vueAccueil() : moi.hote ? (st.jeu ? vueJeuHote() : vueSalleHote()) : vueJoueur());
+  for (const f of presqueFinis) if (!app.querySelector(`[data-fin="${f}"]`)) { bipes.add(f); bip() }
   for (const [id, v] of Object.entries(gardes)) { const i = document.getElementById(id); if (i && v && i.type !== "hidden") i.value = v }
   if (actif) { const i = document.getElementById(actif); if (i) { i.focus(); try { i.setSelectionRange(pos, pos) } catch {} } }
   if (moi) { anim(S); auto(S) }
