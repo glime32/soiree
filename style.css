@@ -142,7 +142,14 @@ details.regles p { color: var(--gris); font-size: 15px; margin-top: 0 }
 @keyframes flash { 0% { opacity: 0 } 30% { opacity: 1 } 100% { opacity: .35 } }
 @media (prefers-reduced-motion: reduce) { .bascule::after { transition: none } .revele *, .revele::before { animation-duration: .01s !important; animation-delay: 0s !important } }
 .tapis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px }
-.cj { aspect-ratio: 1 / 1.12; min-width: 0; border-radius: 11px; background: #f6f3ec; color: #15131a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px }
+.cartes { display: contents }
+.cj { aspect-ratio: 1 / 1.12; min-width: 0; border-radius: 11px; background: #f6f3ec; color: #15131a; display: flex; flex-direction: column; align-items: center; justify-content: center }
+.coin { display: flex; flex-direction: inherit; align-items: center; gap: 3px }
+.figure { position: relative; overflow: hidden; isolation: isolate }
+.figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply }
+.figure .coin { position: absolute; left: 0; bottom: 0; flex-direction: row; background: #f6f3ec; border-radius: 0 9px 0 0; padding: 3px 6px 3px 7px }
+.figure .coin b { font-size: 25px }
+.figure .coin svg { width: 17px; height: 17px }
 .cj b { font-family: var(--titre); font-size: 31px; line-height: 1 }
 .cj svg { width: 24px; height: 24px; fill: currentColor }
 .cj.rouge { color: #c4152c }
@@ -155,8 +162,11 @@ details.regles p { color: var(--gris); font-size: 15px; margin-top: 0 }
 .communes .chrono { flex-direction: column; justify-content: center; text-align: center }
 .chrono .minu { font-size: 34px }
 .mains .cj { width: 38px; flex: none; border-radius: 7px; gap: 0 }
+.mains .coin, .petit-tapis .coin { position: static; gap: 0; padding: 0; background: none }
+.mains .coin { flex-direction: column }
 .mains .cj b, .petit-tapis .cj b { font-size: 17px }
 .mains .cj svg, .petit-tapis .cj svg { width: 13px; height: 13px }
+.mains .figure img, .petit-tapis .figure img { display: none }
 .mains .nom small { display: block; font-weight: 400; color: var(--gris); font-size: 14px }
 .mains li { padding-block: 7px }
 .mains li b { min-width: 1.3em; text-align: right }
@@ -168,3 +178,9 @@ details.regles p { color: var(--gris); font-size: 15px; margin-top: 0 }
 .petit-tapis .pris { outline-color: var(--a) }
 .legende i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 3px solid var(--vert); margin-right: 2px }
 .legende i.pris { border-color: var(--a); margin-left: 10px }
+.noires .cj:not(.dos) { background: #14101a; box-shadow: inset 0 0 0 1px #3a3046; color: #f3ecf8 }
+.noires .cj.rouge:not(.dos) { color: #ff6b81 }
+.noires .cj.dos { background: #0b0610 }
+.noires .cj.dos[aria-pressed="true"] { background: var(--af); color: #fff }
+.noires .figure img { filter: brightness(.8); mix-blend-mode: normal }
+.noires .figure .coin { background: #14101a }

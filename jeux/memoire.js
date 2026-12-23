@@ -78,14 +78,17 @@ function reveler(S) {
 }
 
 const svg = e => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ENSEIGNES[e]}"/></svg>`;
-const face = (c, cls = "") => `<span class="cj ${ens(c) < 2 ? "rouge" : ""} ${cls}" role="img" aria-label="${long(rang(c))} de ${NOM_ENS[ens(c)]}"><b>${court(rang(c))}</b>${svg(ens(c))}</span>`;
+const dessin = c => rang(c) > 10 && rang(c) < 14 ? `cartes/${"vdr"[rang(c) - 11]}${ens(c)}.webp` : "";
+const face = (c, cls = "") => `<span class="cj ${ens(c) < 2 ? "rouge" : ""} ${dessin(c) && "figure"} ${cls}" role="img" aria-label="${long(rang(c))} de ${NOM_ENS[ens(c)]}">${dessin(c) && `<img src="${dessin(c)}" alt="">`}<span class="coin"><b>${court(rang(c))}</b>${svg(ens(c))}</span></span>`;
+const L = i => "ABCDEFGHIJKLMNOP"[i];
+const noires = () => garde.get("so-cartes") === "noires";
 const chrono = (g, txt) => `<div class="chrono"><span class="sur">${txt}</span><span class="minu" data-fin="${g.fin}">${mmss(g.fin - Date.now())}</span></div>`;
 const noms = (S, l) => l.map(x => nomDe(S, x.id)).join(" et ");
 
 function dos(jid, cle, sel, i) {
   const pris = sel.c.includes(i);
   const c = pris ? sel.c.filter(x => x !== i) : [...sel.c, i].slice(-2);
-  return `<button class="cj dos" data-a="r" data-pour="${jid}" data-k="${cle}" data-v='${JSON.stringify({ c })}' aria-pressed="${pris}" aria-label="Carte ${i + 1}" ${sel.ok ? "disabled" : ""}>${i + 1}</button>`;
+  return `<button class="cj dos" data-a="r" data-pour="${jid}" data-k="${cle}" data-v='${JSON.stringify({ c })}' aria-pressed="${pris}" aria-label="Carte ${L(i)}" ${sel.ok ? "disabled" : ""}>${L(i)}</button>`;
 }
 
 function classement(S) {
@@ -95,12 +98,12 @@ function classement(S) {
 
 JEUX.memoire = {
   id: "memoire", nom: "Trou de mémoire", titre: "Trou de <em>mémoire</em>", lettre: "?",
-  couleur: { a: "#6fb4ff", af: "#124a8a" },
+  get couleur() { return noires() ? { a: "#6fb4ff", af: "#124a8a" } : { a: "#ff8a94", af: "#8a1226" } },
   resume: "Mémoire et poker · 5-15 min", min: 2, max: 20,
   accroche: "16 cartes à retenir en quelques secondes, puis on les cache. À toi de retrouver les deux qui font la meilleure main de poker.",
   regles: `<p>16 cartes s'affichent, les mêmes pour tout le monde. Retiens-en le plus possible : elles se retournent vite.</p>
     <p>Trois cartes communes apparaissent. En secret, chacun choisit 2 cartes retournées pour faire une main de 5 avec les communes. Deux joueurs peuvent prendre la même carte.</p>
-    <p>On a le droit de parler, donc de mentir : « la 7, c'est un as, je suis sûr ».</p>
+    <p>On a le droit de parler, donc de mentir : « la G, c'est un as, je suis sûr ».</p>
     <p>La meilleure main gagne 1 point, ou 2 points si aucune main plus forte n'était possible. À égalité parfaite, chacun marque. Sans 2 cartes choisies à la fin du temps, pas de main.</p>
     <p>De la plus forte à la plus faible : quinte flush, carré, full, couleur (5 cartes du même signe), suite, brelan, double paire, paire, carte haute. À main égale, les cartes les plus hautes l'emportent.</p>`,
   reglages: [
@@ -149,9 +152,16 @@ JEUX.memoire = {
     return { cle: K(S, g.rev, "m"), html: `<p class="sur rv1">Meilleure main</p><p class="rv-nom rv1">${v.length > 3 ? v.length + " joueurs" : noms(S, v)}</p><p class="rv-pre">avec…</p><p class="rv-role">${nomMain(v[0].f)}</p>` };
   },
 
+  ui: { cartes: () => garde.set("so-cartes", noires() ? null : "noires") },
+
   vue(S, jid, r) {
+    if (!S.g) return "";
+    return `<div class="cartes ${noires() ? "noires" : ""}">${this.ecran(S, jid, r)}
+      <button class="petit" data-a="u" data-k="cartes">${noires() ? "Cartes blanches" : "Cartes noires"}</button></div>`;
+  },
+
+  ecran(S, jid, r) {
     const g = S.g;
-    if (!g) return "";
     const n = `Manche ${g.rev}/${opts(S).nb}`;
     if (g.phase === "memo") return chrono(g, `${n} · retiens tout`) + `<div class="tapis">${tapis(g).map(c => face(c)).join("")}</div>`;
     const table = JSON.parse(dec(g.table)).map(c => face(c)).join("");
@@ -161,8 +171,8 @@ JEUX.memoire = {
       return `<div class="communes">${table}${chrono(g, n)}</div>
         <div class="tapis">${[...Array(16).keys()].map(i => dos(jid, cle, dedans ? sel : { c: [], ok: 1 }, i)).join("")}</div>
         ${!dedans ? `<p class="aide centre">Tu joueras à la prochaine manche.</p>`
-          : sel.ok ? `<p class="aide centre">Cartes ${sel.c.map(i => i + 1).join(" et ")} jouées. ${fait}/${presents(S).length} ont choisi.</p>`
-          : sel.c.length === 2 ? btnR(jid, cle, { c: sel.c, ok: 1 }, `Jouer la ${sel.c[0] + 1} et la ${sel.c[1] + 1}`, "gros")
+          : sel.ok ? `<p class="aide centre">Cartes ${sel.c.map(L).join(" et ")} jouées. ${fait}/${presents(S).length} ont choisi.</p>`
+          : sel.c.length === 2 ? btnR(jid, cle, { c: sel.c, ok: 1 }, `Jouer la ${L(sel.c[0])} et la ${L(sel.c[1])}`, "gros")
           : `<button class="gros" disabled>Choisis ${sel.c.length ? "encore 1 carte" : "2 cartes"}</button>`}`;
     }
     if (g.phase === "revele") {
@@ -170,7 +180,7 @@ JEUX.memoire = {
       return `<p class="sur">${n} · cartes communes</p><div class="communes">${table}</div>
         <ul class="score mains">${l.map(x => `<li class="${x.gagne ? "gagne" : ""}"><span class="nom">${nomDe(S, x.id)}<small>${nomMain(x.f)}</small></span>${x.c.map(i => face(t[i])).join("")}<b>${x.pt ? "+" + x.pt : ""}</b></li>`).join("")}
           ${sans.map(id => `<li><span class="nom">${nomDe(S, id)}<small>pas de main</small></span></li>`).join("")}</ul>
-        <div class="bloc"><p class="sur">Le mieux possible</p><p class="question">${nomMain(top.f)}</p><p class="aide">Par exemple la ${top.c[0] + 1} et la ${top.c[1] + 1}${l[0]?.parfait ? " : trouvé, 2 points !" : ". Personne ne l'a trouvé."}</p>
+        <div class="bloc"><p class="sur">Le mieux possible</p><p class="question">${nomMain(top.f)}</p><p class="aide">Par exemple la ${L(top.c[0])} et la ${L(top.c[1])}${l[0]?.parfait ? " : trouvé, 2 points !" : ". Personne ne l'a trouvé."}</p>
           <div class="tapis petit-tapis">${t.map((c, i) => face(c, top.c.includes(i) ? "top" : pris.includes(i) ? "pris" : "")).join("")}</div>
           <p class="aide legende"><i class="top"></i> le mieux possible${pris.some(i => !top.c.includes(i)) ? ` <i class="pris"></i> tes cartes` : ""}</p></div>
         <p class="sur">Classement</p>${classement(S)}`;
@@ -195,4 +205,6 @@ JEUX.memoire = {
   },
   calcul: { force, compare, meilleure, nomMain },
 };
+// en réserve avant les 20 secondes
+addEventListener("load", () => { for (let c = 0; c < 52; c++) if (dessin(c)) new Image().src = dessin(c) });
 })();
