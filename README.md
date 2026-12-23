@@ -1,13 +1,29 @@
 # Soirée
 
-Jeux d'ambiance pour téléphones, en une page : https://glime32.github.io/soiree/
+Party games for phones, in one page: https://glime32.github.io/soiree/ (the games are in French). [Version française](README.fr.md)
 
-On crée une soirée, les amis scannent le QR code ou tapent le code de 4 lettres, et tout le monde reste dans la même salle d'un jeu à l'autre.
+<p align="center"><img src="docs/jeux.png" width="30%" alt="Room code, QR code and list of games"> <img src="docs/tribunal.png" width="30%" alt="Le Tribunal: who among us would be elected president by mistake?"> <img src="docs/missions.png" width="30%" alt="Secret missions: make Nour say 'château fort'"></p>
 
-- **Le Tribunal** : « Qui de nous… ? », vote anonyme, le plus désigné plaide sa cause, puis le jury le déclare coupable (gage) ou acquitté.
-- **Missions secrètes** : chacun doit faire dire un mot précis à quelqu'un pendant la soirée, sans le dire lui-même (parfois, lui faire faire un geste) ; on peut griller les autres en devinant leur mission.
-- **Undercover** : un mot pour presque tout le monde, un mot voisin pour un ou deux intrus ; chacun parle à son tour, on débat, on vote. Trois niveaux de mots.
+One person creates a room. Friends scan the QR code or type the 4-letter code, and everybody stays in the same room from one game to the next.
 
-Chacun sur son téléphone (4G ou Wi-Fi), ou un seul téléphone qu'on se passe pour ceux qui n'en ont pas.
+- **Le Tribunal**: "Who among us…?". The vote is anonymous, the most voted player pleads their case, then the jury finds them guilty (forfeit) or not.
+- **Missions secrètes**: each player has to make somebody say a given word during the evening, or sometimes do a gesture, without saying it themselves. You can expose the others by guessing their mission.
+- **Undercover**: almost everybody gets the same word, one or two intruders get a close one. Each player describes their word, you debate, you vote. Three levels of words.
 
-Les téléphones se parlent par des relais MQTT publics (EMQX et HiveMQ, les deux en même temps). Rien n'est stocké ailleurs ; le contenu d'une partie passe en clair par ces relais, donc pas d'informations sensibles dans les prénoms.
+Each player on their own phone, or one phone passed around for those who don't have theirs.
+
+## Run your own copy
+
+There is nothing to build. Fork the repository and turn on GitHub Pages, or serve the folder:
+
+```sh
+git clone https://github.com/glime32/soiree
+cd soiree
+python3 -m http.server 8000
+```
+
+A game is one file in `jeux/`; `commun.js` handles the room, the players and the network.
+
+## Network
+
+Phones talk through two public MQTT relays, EMQX and HiveMQ, both at the same time. Nothing is stored elsewhere, but the content of a game goes through them unencrypted: don't put anything private in a player name.
