@@ -49,7 +49,7 @@ function leurres(S, cible) {
 
 function classement(S) {
   const ids = S.joueurs.map(x => x.id).sort((a, b) => points(S, b) - points(S, a));
-  return `<ul class="score">${ids.map(id => `<li><span class="nom">${nomDe(S, id)}</span><span class="aide">${S.g.etats[id]?.ok || 0} réussie${(S.g.etats[id]?.ok || 0) > 1 ? "s" : ""}</span><b>${points(S, id)}</b></li>`).join("")}</ul>`;
+  return `<ul class="score">${ids.map(id => `<li><span class="nom">${nomDe(S, id)}</span><span class="aide">${esc(S.g.etats[id]?.ok || 0)} réussie${(S.g.etats[id]?.ok || 0) > 1 ? "s" : ""}</span><b>${esc(points(S, id))}</b></li>`).join("")}</ul>`;
 }
 
 function journal(S) {
@@ -75,6 +75,12 @@ JEUX.missions = {
     { k: "jokers", nom: "Jokers", aide: "changer de mission sans perdre de point", type: "nombre", min: 0, max: 5, def: 2 },
   ],
 
+  forme: V.forme({
+    phase: V.parmi("jeu", "fin"), seed: V.id, debut: V.nb, fin: V.nb,
+    etats: V.table(V.id, V.forme({ k: V.nb, mot: V.cle, cible: V.ou(V.id), ok: V.nb, j: V.nb })),
+    acc: V.liste(V.forme({ de: V.id, cible: V.id, mot: V.cle, ok: V.oui, k: V.nb, n: V.cle, t: V.nb })),
+  }),
+
   lancer(S) {
     S.g = { seed: uid(), phase: "jeu", debut: Date.now(), fin: Date.now() + opts(S).duree * 60000, etats: {}, acc: [] };
   },
@@ -92,19 +98,19 @@ JEUX.missions = {
 
   recevoir(S, jid, cle, val) {
     const g = S.g;
-    if (!g || g.phase !== "jeu" || !val || typeof val !== "object") return false;
+    if (!g || g.phase !== "jeu" || !objet(val) || !V.cle(val.mot) || !V.ou(V.id)(val.cible)) return false;
     if (cle === M(S)) {
-      const e = { k: val.k | 0, mot: String(val.mot || ""), cible: val.cible || null, ok: val.ok | 0, j: val.j | 0 };
+      const e = { k: val.k | 0, mot: val.mot, cible: val.cible || null, ok: val.ok | 0, j: val.j | 0 };
       if (JSON.stringify(g.etats[jid]) === JSON.stringify(e)) return false;
       g.etats[jid] = e;
       return true;
     }
     if (cle.startsWith(K(S, "acc", ""))) {
       const n = cle.slice(K(S, "acc", "").length);
-      if (g.acc.some(a => a.de === jid && a.n === n) || val.cible === jid) return false;
+      if (g.acc.some(a => a.de === jid && a.n === n) || !val.cible || val.cible === jid) return false;
       const e = g.etats[val.cible];
       const ok = !!e && e.mot === val.mot && !g.acc.some(a => a.ok && a.cible === val.cible && a.k === e.k);
-      g.acc.push({ de: jid, cible: val.cible, mot: String(val.mot || ""), ok, k: e?.k ?? -1, n, t: Date.now() });
+      g.acc.push({ de: jid, cible: val.cible, mot: val.mot, ok, k: e?.k ?? -1, n, t: Date.now() });
       if (g.acc.length > 200) g.acc.shift();
       return true;
     }
@@ -162,18 +168,18 @@ JEUX.missions = {
     const texte = gst ? gst[0].replace("{c}", cur.cible ? nomDe(S, cur.cible) : "quelqu'un") : `Fais dire « ${esc(mot)} » à ${cur.cible ? nomDe(S, cur.cible) : "n'importe qui"}`;
     h += ouverte
       ? `<button class="atoi" data-a="carte" data-pour="${jid}" style="text-align:left"><span class="sur">Ta mission · ne la montre à personne</span><span class="t">${texte}</span><span>${gst ? "Sans le lui demander directement." : "Sans dire le mot toi-même."} Touche pour cacher.</span></button>`
-      : `<button class="carte" data-a="carte" data-pour="${jid}"><span class="sur">Ta mission n° ${cur.k + 1}</span><span class="grand">Touche pour voir</span><span class="aide">Personne ne regarde ?</span></button>`;
+      : `<button class="carte" data-a="carte" data-pour="${jid}"><span class="sur">Ta mission n° ${esc(cur.k + 1)}</span><span class="grand">Touche pour voir</span><span class="aide">Personne ne regarde ?</span></button>`;
     const jk = opts(S).jokers - cur.j;
-    h += `<div class="grille"><button class="gros" data-a="u" data-k="reussie" data-pour="${jid}">Réussie !</button><button class="second" data-a="u" data-k="joker" data-pour="${jid}" ${jk > 0 ? "" : "disabled"}>Changer (${jk} joker${jk > 1 ? "s" : ""})</button></div>`;
+    h += `<div class="grille"><button class="gros" data-a="u" data-k="reussie" data-pour="${jid}">Réussie !</button><button class="second" data-a="u" data-k="joker" data-pour="${jid}" ${jk > 0 ? "" : "disabled"}>Changer (${esc(jk)} joker${jk > 1 ? "s" : ""})</button></div>`;
     const a = ui.z.acc?.jid === jid ? ui.z.acc : null;
     const autres = S.joueurs.filter(x => x.id !== jid && g.etats[x.id]);
     if (autres.length) {
       h += `<div class="bloc"><h2>Tu as grillé quelqu'un ?</h2>`;
-      if (!a) h += `<p class="aide">Choisis qui, puis devine sa mission parmi 3. Juste : +1 et sa mission saute. Faux : −1.</p><div class="grille">${autres.map(x => `<button class="choix" data-a="u" data-k="accuser" data-pour="${jid}" data-v="${x.id}">${esc(x.nom)}</button>`).join("")}</div>`;
+      if (!a) h += `<p class="aide">Choisis qui, puis devine sa mission parmi 3. Juste : +1 et sa mission saute. Faux : −1.</p><div class="grille">${autres.map(x => `<button class="choix" data-a="u" data-k="accuser" data-pour="${jid}" data-v="${esc(x.id)}">${esc(x.nom)}</button>`).join("")}</div>`;
       else h += `<p class="aide">Quelle est la mission de ${nomDe(S, a.cible)} ?</p>${leurres(S, a.cible).map((m, i) => `<button class="def" data-a="u" data-k="deviner" data-pour="${jid}" data-v="${esc(m)}"><b>${i + 1}</b>${libelle(m)}</button>`).join("")}<button class="second" data-a="u" data-k="accuser" data-pour="${jid}" data-v="">Annuler</button>`;
       h += `</div>`;
     }
-    h += `<div class="bloc"><div class="reglage"><span class="sur">Fin dans</span><b class="minu" style="font-size:28px" data-fin="${g.fin}" data-format="h">${heureRestante(g.fin - Date.now())}</b></div>${classement(S)}</div>${journal(S)}`;
+    h += `<div class="bloc"><div class="reglage"><span class="sur">Fin dans</span><b class="minu" style="font-size:28px" data-fin="${esc(g.fin)}" data-format="h">${heureRestante(g.fin - Date.now())}</b></div>${classement(S)}</div>${journal(S)}`;
     return h;
   },
 

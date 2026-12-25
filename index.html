@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Soirée</title>
@@ -9,11 +10,11 @@
 <link rel="stylesheet" href="style.css">
 <div id="app"></div>
 <div id="anim"></div>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="commun.js"></script>
-<script src="jeux/tribunal.js"></script>
-<script src="jeux/missions.js"></script>
-<script src="jeux/undercover.js"></script>
-<script src="jeux/memoire.js"></script>
-<script>demarrer()</script>
+<script src="lib/mqtt.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="commun.js?2"></script>
+<script src="jeux/tribunal.js?2"></script>
+<script src="jeux/missions.js?2"></script>
+<script src="jeux/undercover.js?2"></script>
+<script src="jeux/memoire.js?2"></script>
+<script src="debut.js"></script>

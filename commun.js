@@ -1,7 +1,36 @@
 const RELAIS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
 const BASE = "soiree-q8m3/";
-const JEUX = {};
+const JEUX = { __proto__: null };
 const SOIREE = { a: "#c58cff", af: "#61008a" };
+
+// Les relais sont publics : seul ce que les jeux fabriquent eux-mêmes est accepté.
+const objet = v => !!v && typeof v === "object" && !Array.isArray(v);
+const V = {
+  nb: Number.isFinite,
+  oui: v => typeof v === "boolean",
+  txt: v => typeof v === "string" && v.length <= 400,
+  id: v => typeof v === "string" && /^[a-z0-9]{1,8}$/.test(v),
+  cle: v => typeof v === "string" && /^[\w+/=:-]{0,400}$/.test(v),
+  parmi: (...l) => v => l.includes(v),
+  ou: f => v => v == null || f(v),
+  liste: f => v => Array.isArray(v) && v.every(x => f(x)),
+  table: (cle, f) => v => objet(v) && Object.entries(v).every(([k, x]) => cle(k) && f(x)),
+  forme: o => v => objet(v) && Object.entries(o).every(([k, f]) => f(v[k])),
+};
+V.ids = V.liste(V.id);
+V.comptes = V.table(V.id, V.nb);
+const messageOk = V.forme({ id: V.id, nom: V.txt, n: V.nb, r: V.table(V.cle, () => true), t: V.nb });
+const salleOk = V.forme({
+  code: v => V.txt(v) && /^[A-Z]{4}$/.test(v), n: V.nb, t: V.ou(V.nb), jeu: V.ou(V.cle), choix: V.ou(V.cle), opts: V.table(V.cle, objet),
+  joueurs: V.liste(V.forme({ id: V.id, nom: V.txt, local: V.ou(V.oui), la: V.ou(V.oui) })),
+});
+const reglageOk = (r, v) => v === undefined || (r.type === "nombre" ? V.nb(v) : r.type === "bascule" ? V.oui(v) : r.choix.some(c => c[0] === v));
+function soireeOk(S) {
+  if (!salleOk(S)) return false;
+  if (!S.jeu) return true;
+  const j = JEUX[S.jeu], o = S.opts[S.jeu];
+  return !!j && !!o && j.reglages.every(r => reglageOk(r, o[r.k])) && j.forme(S.g);
+}
 
 const app = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,8 +57,8 @@ const K = (S, ...p) => [S.n, ...p].join(":");
 const joueurDe = (S, id) => S.joueurs.find(x => x.id === id);
 const nomDe = (S, id) => esc(joueurDe(S, id)?.nom ?? "?");
 const present = (S, id) => joueurDe(S, id) && joueurDe(S, id).la !== false;
-const minuteur = (fin, txt = "") => `<div class="bloc centre" style="gap:4px">${txt ? `<span class="sur">${txt}</span>` : ""}<span class="minu" data-fin="${fin}">${mmss(fin - Date.now())}</span></div>`;
-const btnR = (jid, cle, val, label, cls = "choix", pressed) => `<button class="${cls}" data-a="r" data-pour="${jid}" data-k="${esc(cle)}" data-v="${esc(typeof val === "string" ? val : JSON.stringify(val))}"${pressed !== undefined ? ` aria-pressed="${!!pressed}"` : ""}>${label}</button>`;
+const minuteur = (fin, txt = "") => `<div class="bloc centre" style="gap:4px">${txt ? `<span class="sur">${txt}</span>` : ""}<span class="minu" data-fin="${esc(fin)}">${mmss(fin - Date.now())}</span></div>`;
+const btnR = (jid, cle, val, label, cls = "choix", pressed) => `<button class="${cls}" data-a="r" data-pour="${esc(jid)}" data-k="${esc(cle)}" data-v="${esc(typeof val === "string" ? val : JSON.stringify(val))}"${pressed !== undefined ? ` aria-pressed="${!!pressed}"` : ""}>${label}</button>`;
 const btnH = (k, label, cls = "second", v = "") => `<button class="${cls}" data-a="h" data-k="${k}" data-v="${esc(v)}">${label}</button>`;
 
 let moi = garde.get("so-moi");
@@ -85,6 +114,7 @@ function diffuser(sujet, obj) {
 function recu(sujet, texte) {
   let d = null;
   try { d = texte ? JSON.parse(texte) : null } catch { return }
+  if (d && !(sujet === "etat" ? soireeOk(d) : messageOk(d) && sujet === "j/" + d.id)) return;
   if (d && Date.now() - (d.t || 0) > 8 * 3600e3) return;
   if (sujet === "etat" && !moi?.hote) {
     if (d && vu && d.code === vu.code && (d.t || 0) < (vu.t || 0)) return;
@@ -96,7 +126,7 @@ function recu(sujet, texte) {
     render();
   } else if (sujet.startsWith("j/") && moi?.hote && st) {
     const id = sujet.slice(2);
-    if (d && d.id === id) {
+    if (d) {
       if ((d.t || 0) < (vus.get(id)?.p.t || 0)) return;
       vus.set(id, { p: d, t: Date.now(), frais: Date.now() - (d.t || 0) < 60000 });
     } else vus.delete(id);
@@ -346,7 +376,7 @@ function qr(texte) {
 }
 
 function puces(S, gerer) {
-  return `<div class="puces">${S.joueurs.map(x => `<span class="puce ${x.id === moi.id ? "moi" : ""} ${x.la === false ? "parti" : ""}">${esc(x.nom)}${x.local ? ` <small class="aide">ce tel</small>` : ""}${gerer && x.id !== moi.id && (x.local || x.la === false) ? `<button class="x" data-a="retirer" data-v="${x.id}" aria-label="Retirer ${esc(x.nom)}">×</button>` : ""}</span>`).join("")}${gerer ? `<button class="puce ajout" data-a="ajout">+ sans tel</button>` : ""}</div>
+  return `<div class="puces">${S.joueurs.map(x => `<span class="puce ${x.id === moi.id ? "moi" : ""} ${x.la === false ? "parti" : ""}">${esc(x.nom)}${x.local ? ` <small class="aide">ce tel</small>` : ""}${gerer && x.id !== moi.id && (x.local || x.la === false) ? `<button class="x" data-a="retirer" data-v="${esc(x.id)}" aria-label="Retirer ${esc(x.nom)}">×</button>` : ""}</span>`).join("")}${gerer ? `<button class="puce ajout" data-a="ajout">+ sans tel</button>` : ""}</div>
     ${gerer && ui.ajout ? `<div class="ligne"><input id="nouveau" placeholder="Prénom (joue sur ce tel)" maxlength="20"><button class="second" data-a="ajouter">Ajouter</button></div>` : ""}`;
 }
 
@@ -389,7 +419,7 @@ function blocLocaux() {
   if (!l.length) return "";
   return `<div class="bloc"><p class="sur">Sur ce tel (sans téléphone)</p><div class="puces">${l.map(x => {
     const b = j.besoin?.(st, x.id);
-    return `<button class="puce ${b ? "moi" : ""}" data-a="passer" data-v="${x.id}">${esc(x.nom)}${b ? ` · ${b}` : ""}</button>`;
+    return `<button class="puce ${b ? "moi" : ""}" data-a="passer" data-v="${esc(x.id)}">${esc(x.nom)}${b ? ` · ${b}` : ""}</button>`;
   }).join("")}</div></div>`;
 }
 
@@ -464,6 +494,7 @@ function render() {
 }
 
 function demarrer() {
+  if (moi?.hote && !soireeOk(st)) { moi = null; st = null }
   if (moi?.hote && st) entrer(st.code).then(publier).catch(() => render());
   else if (moi && !moi.hote) {
     const code = (location.hash.match(/^#([a-zA-Z]{4})$/) || [])[1]?.toUpperCase();

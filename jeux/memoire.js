@@ -44,6 +44,10 @@ function meilleure(tapis, table) {
 }
 
 const opts = S => S.opts.memoire;
+const cartes = n => v => {
+  if (!V.cle(v)) return false;
+  try { const l = JSON.parse(dec(v)); return V.liste(Number.isInteger)(l) && l.length === n } catch { return false }
+};
 const tapis = g => JSON.parse(dec(g.tapis));
 const presents = S => S.g.ids.filter(id => present(S, id));
 const choix = (S, id) => S.g.choix[id] || { c: [] };
@@ -82,18 +86,18 @@ const dessin = c => rang(c) > 10 && rang(c) < 14 ? `cartes/${"vdr"[rang(c) - 11]
 const face = (c, cls = "") => `<span class="cj ${ens(c) < 2 ? "rouge" : ""} ${dessin(c) && "figure"} ${cls}" role="img" aria-label="${long(rang(c))} de ${NOM_ENS[ens(c)]}">${dessin(c) && `<img src="${dessin(c)}" alt="">`}<span class="coin"><b>${court(rang(c))}</b>${svg(ens(c))}</span></span>`;
 const L = i => "ABCDEFGHIJKLMNOP"[i];
 const noires = () => garde.get("so-cartes") === "noires";
-const chrono = (g, txt) => `<div class="chrono"><span class="sur">${txt}</span><span class="minu" data-fin="${g.fin}">${mmss(g.fin - Date.now())}</span></div>`;
+const chrono = (g, txt) => `<div class="chrono"><span class="sur">${txt}</span><span class="minu" data-fin="${esc(g.fin)}">${mmss(g.fin - Date.now())}</span></div>`;
 const noms = (S, l) => l.map(x => nomDe(S, x.id)).join(" et ");
 
 function dos(jid, cle, sel, i) {
   const pris = sel.c.includes(i);
   const c = pris ? sel.c.filter(x => x !== i) : [...sel.c, i].slice(-2);
-  return `<button class="cj dos" data-a="r" data-pour="${jid}" data-k="${cle}" data-v='${JSON.stringify({ c })}' aria-pressed="${pris}" aria-label="Carte ${L(i)}" ${sel.ok ? "disabled" : ""}>${L(i)}</button>`;
+  return `<button class="cj dos" data-a="r" data-pour="${jid}" data-k="${esc(cle)}" data-v="${esc(JSON.stringify({ c }))}" aria-pressed="${pris}" aria-label="Carte ${L(i)}" ${sel.ok ? "disabled" : ""}>${L(i)}</button>`;
 }
 
 function classement(S) {
   const g = S.g, l = S.joueurs.filter(x => g.ids.includes(x.id) || x.id in g.score).sort((a, b) => (g.score[b.id] || 0) - (g.score[a.id] || 0));
-  return `<ul class="score">${l.map(x => `<li><span class="nom">${esc(x.nom)}</span><b>${g.score[x.id] || 0}</b></li>`).join("")}</ul>`;
+  return `<ul class="score">${l.map(x => `<li><span class="nom">${esc(x.nom)}</span><b>${esc(g.score[x.id] || 0)}</b></li>`).join("")}</ul>`;
 }
 
 JEUX.memoire = {
@@ -111,6 +115,15 @@ JEUX.memoire = {
     { k: "nb", nom: "Nombre de manches", aide: "≈ 1 min 30 par manche", type: "nombre", min: 1, max: 15, def: 5 },
     { k: "temps", nom: "Temps pour choisir", type: "nombre", min: 15, max: 120, pas: 15, def: 60, affiche: v => v + " s" },
   ],
+
+  forme: V.forme({
+    phase: V.parmi("memo", "choix", "revele", "fin"), rev: V.nb, fin: V.nb, ids: V.ids, score: V.comptes, tapis: cartes(16), table: cartes(3),
+    choix: V.table(V.id, V.forme({ c: V.liste(V.nb), ok: V.ou(V.nb) })),
+    res: V.ou(V.forme({
+      l: V.liste(V.forme({ id: V.id, c: V.liste(V.nb), f: V.liste(V.nb), gagne: V.oui, parfait: V.oui, pt: V.nb })),
+      top: V.forme({ f: V.liste(V.nb), c: V.liste(V.nb) }),
+    })),
+  }),
 
   lancer(S) {
     S.g = { rev: 1, score: {} };
@@ -149,7 +162,7 @@ JEUX.memoire = {
     const g = S.g;
     if (g?.phase !== "revele" || !g.res.l.length) return null;
     const v = g.res.l.filter(x => x.gagne);
-    return { cle: K(S, g.rev, "m"), html: `<p class="sur rv1">Meilleure main</p><p class="rv-nom rv1">${v.length > 3 ? v.length + " joueurs" : noms(S, v)}</p><p class="rv-pre">avec…</p><p class="rv-role">${nomMain(v[0].f)}</p>` };
+    return { cle: K(S, g.rev, "m"), html: `<p class="sur rv1">Meilleure main</p><p class="rv-nom rv1">${v.length > 3 ? v.length + " joueurs" : noms(S, v)}</p><p class="rv-pre">avec…</p><p class="rv-role">${esc(nomMain(v[0].f))}</p>` };
   },
 
   ui: { cartes: () => garde.set("so-cartes", noires() ? null : "noires") },
@@ -162,7 +175,7 @@ JEUX.memoire = {
 
   ecran(S, jid, r) {
     const g = S.g;
-    const n = `Manche ${g.rev}/${opts(S).nb}`;
+    const n = esc(`Manche ${g.rev}/${opts(S).nb}`);
     if (g.phase === "memo") return chrono(g, `${n} · retiens tout`) + `<div class="tapis">${tapis(g).map(c => face(c)).join("")}</div>`;
     const table = JSON.parse(dec(g.table)).map(c => face(c)).join("");
     if (g.phase === "choix") {
@@ -178,15 +191,15 @@ JEUX.memoire = {
     if (g.phase === "revele") {
       const { l, top } = g.res, t = tapis(g), mien = l.find(x => x.id === jid), pris = mien?.c || [], sans = g.ids.filter(id => !l.some(x => x.id === id));
       return `<p class="sur">${n} · cartes communes</p><div class="communes">${table}</div>
-        <ul class="score mains">${l.map(x => `<li class="${x.gagne ? "gagne" : ""}"><span class="nom">${nomDe(S, x.id)}<small>${nomMain(x.f)}</small></span>${x.c.map(i => face(t[i])).join("")}<b>${x.pt ? "+" + x.pt : ""}</b></li>`).join("")}
+        <ul class="score mains">${l.map(x => `<li class="${x.gagne ? "gagne" : ""}"><span class="nom">${nomDe(S, x.id)}<small>${esc(nomMain(x.f))}</small></span>${x.c.map(i => face(t[i])).join("")}<b>${x.pt ? "+" + esc(x.pt) : ""}</b></li>`).join("")}
           ${sans.map(id => `<li><span class="nom">${nomDe(S, id)}<small>pas de main</small></span></li>`).join("")}</ul>
-        <div class="bloc"><p class="sur">Le mieux possible</p><p class="question">${nomMain(top.f)}</p><p class="aide">Par exemple la ${L(top.c[0])} et la ${L(top.c[1])}${l[0]?.parfait ? " : trouvé, 2 points !" : ". Personne ne l'a trouvé."}</p>
+        <div class="bloc"><p class="sur">Le mieux possible</p><p class="question">${esc(nomMain(top.f))}</p><p class="aide">Par exemple la ${L(top.c[0])} et la ${L(top.c[1])}${l[0]?.parfait ? " : trouvé, 2 points !" : ". Personne ne l'a trouvé."}</p>
           <div class="tapis petit-tapis">${t.map((c, i) => face(c, top.c.includes(i) ? "top" : pris.includes(i) ? "pris" : "")).join("")}</div>
           <p class="aide legende"><i class="top"></i> le mieux possible${pris.some(i => !top.c.includes(i)) ? ` <i class="pris"></i> tes cartes` : ""}</p></div>
         <p class="sur">Classement</p>${classement(S)}`;
     }
     const max = Math.max(0, ...Object.values(g.score)), prem = Object.keys(g.score).filter(id => g.score[id] === max).map(id => ({ id }));
-    return `<div class="bloc annonce"><p class="sur">Fin de la partie</p><p class="grand">${max ? `${noms(S, prem)} ${prem.length > 1 ? "gagnent" : "gagne"}` : "Personne n'a marqué"}</p><p class="aide">${max ? pts(max) + " en " + opts(S).nb + (opts(S).nb > 1 ? " manches" : " manche") : "Mémoire à revoir."}</p></div>${classement(S)}`;
+    return `<div class="bloc annonce"><p class="sur">Fin de la partie</p><p class="grand">${max ? `${noms(S, prem)} ${prem.length > 1 ? "gagnent" : "gagne"}` : "Personne n'a marqué"}</p><p class="aide">${max ? pts(max) + " en " + esc(opts(S).nb) + (opts(S).nb > 1 ? " manches" : " manche") : "Mémoire à revoir."}</p></div>${classement(S)}`;
   },
 
   hote(S) {

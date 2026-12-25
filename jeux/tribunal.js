@@ -116,19 +116,19 @@ function barres(S) {
   const g = S.g;
   const l = Object.entries(g.compte).sort((a, b) => b[1] - a[1]);
   const max = l[0][1];
-  return `<div class="barres">${l.map(([id, n]) => `<div><span>${nomDe(S, id)}</span><i style="width:${n / max * 100}%"></i><span>${n}</span></div>`).join("")}</div>`;
+  return `<div class="barres">${l.map(([id, n]) => `<div><span>${nomDe(S, id)}</span><i style="width:${n / max * 100}%"></i><span>${esc(n)}</span></div>`).join("")}</div>`;
 }
 
 function enTete(S) {
   const g = S.g;
-  return `<div class="bloc"><p class="sur">Question ${g.q + 1}/${g.qs.length} · qui de nous…</p><p class="question">Qui de nous ${esc(QUESTIONS[g.qs[g.q]])} ?</p>${g.compte && g.phase !== "vote" ? barres(S) : ""}</div>`;
+  return `<div class="bloc"><p class="sur">Question ${esc(g.q + 1)}/${g.qs.length} · qui de nous…</p><p class="question">Qui de nous ${esc(QUESTIONS[g.qs[g.q]])} ?</p>${g.compte && g.phase !== "vote" ? barres(S) : ""}</div>`;
 }
 
 function classement(S) {
   const g = S.g;
   const ids = S.joueurs.map(x => x.id).filter(id => g.casier[id] || g.accus[id] || g.ids.includes(id));
   ids.sort((a, b) => (g.casier[b] || 0) - (g.casier[a] || 0) || (g.accus[b] || 0) - (g.accus[a] || 0));
-  return `<ul class="score">${ids.map(id => `<li><span class="nom">${nomDe(S, id)}</span><span class="aide">${g.accus[id] || 0} fois accusé</span><b>${g.casier[id] || 0}</b></li>`).join("")}</ul>`;
+  return `<ul class="score">${ids.map(id => `<li><span class="nom">${nomDe(S, id)}</span><span class="aide">${esc(g.accus[id] || 0)} fois accusé</span><b>${esc(g.casier[id] || 0)}</b></li>`).join("")}</ul>`;
 }
 
 JEUX.tribunal = {
@@ -144,6 +144,12 @@ JEUX.tribunal = {
     { k: "plaide", nom: "Temps de plaidoirie", type: "nombre", min: 15, max: 120, pas: 15, def: 30, affiche: v => v + " s" },
     { k: "gages", nom: "Gages pour les coupables", aide: "petits défis tirés au sort", type: "bascule", def: true },
   ],
+
+  forme: V.forme({
+    phase: V.parmi("vote", "plaide", "verdict", "sentence", "fin"), qs: V.liste(V.nb), q: V.nb, ids: V.ids, fin: V.ou(V.nb),
+    votes: V.table(V.id, V.id), jury: V.table(V.id, V.parmi("c", "a")), casier: V.comptes, accus: V.comptes, compte: V.ou(V.comptes),
+    accuse: V.ou(V.id), sort: V.oui, coupable: V.ou(V.oui), score: V.ou(V.liste(V.nb)), gage: V.ou(V.txt),
+  }),
 
   lancer(S) {
     S.g = { qs: melange([...QUESTIONS.keys()]).slice(0, opts(S).nb), q: 0, casier: {}, accus: {}, ids: [] };
@@ -209,7 +215,7 @@ JEUX.tribunal = {
           <div class="grille">${btnR(jid, K(S, "v", g.q), "a", "Acquitté", "choix", mon === "a")}${btnR(jid, K(S, "v", g.q), "c", "Coupable", "choix", mon === "c")}</div>`;
       }
     } else if (g.phase === "sentence") {
-      h += `<div class="bloc annonce"><p class="sur">${g.score[0]} coupable · ${g.score[1]} acquitté</p><p class="grand ${g.coupable ? "louche" : "bande"}">${nomDe(S, g.accuse)} ${g.coupable ? "est coupable" : "est acquitté"}</p>
+      h += `<div class="bloc annonce"><p class="sur">${esc(g.score[0])} coupable · ${esc(g.score[1])} acquitté</p><p class="grand ${g.coupable ? "louche" : "bande"}">${nomDe(S, g.accuse)} ${g.coupable ? "est coupable" : "est acquitté"}</p>
         ${g.gage ? `<p class="sur" style="margin-top:8px">Son gage</p><p class="question" style="font-size:22px">${esc(g.gage)}</p>` : ""}</div>
         <p class="aide centre">${g.q + 1 < g.qs.length ? "L'hôte passe à la question suivante." : "Dernière question : l'hôte affiche le casier judiciaire."}</p>`;
     } else if (g.phase === "fin") {

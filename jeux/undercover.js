@@ -143,6 +143,13 @@ JEUX.undercover = {
     { k: "nouveauMot", nom: "Nouveau mot à chaque manche", aide: "mêmes rôles, nouvelle paire", type: "bascule", def: false },
   ],
 
+  forme: V.forme({
+    phase: V.parmi("devoile", "tour", "debat", "vote", "egalite", "resultat", "fantome", "fin"), ids: V.ids, ordre: V.ids, i: V.nb,
+    p: V.table(V.id, V.forme({ role: V.parmi("b", "l", "f"), vivant: V.oui, mot: V.cle })), paire: V.liste(V.cle), deja: V.liste(V.cle),
+    manche: V.nb, k: V.nb, rev: V.nb, vus: V.comptes, dit: V.table(V.id, V.txt), fin: V.ou(V.nb), cle: V.ou(V.cle),
+    votes: V.table(V.id, V.id), compte: V.ou(V.comptes), cand: V.ou(V.ids), dernier: V.ou(V.id), gagnant: V.ou(V.parmi("bande", "louches", "fantome")),
+  }),
+
   lancer(S) {
     const o = opts(S), ids = S.joueurs.map(x => x.id);
     const f = o.fantome && ids.length >= 4 ? 1 : 0;
@@ -158,12 +165,12 @@ JEUX.undercover = {
     if (!g || !P(S, jid)) return false;
     if (g.phase === "devoile" && cle === K(S, "vu", g.rev) && !g.vus[jid]) { g.vus[jid] = 1; return true }
     if (g.phase === "tour" && cle === K(S, "dit", g.manche, g.i) && g.ordre[g.i] === jid) {
-      g.dit[jid] = String(val || "").slice(0, 40);
+      g.dit[jid] = typeof val === "string" ? val.slice(0, 40) : "";
       g.i++;
       sauterAbsents(S);
       return true;
     }
-    if (g.phase === "vote" && cle === K(S, "vote", g.cle) && P(S, jid).vivant && cibleOk(S, jid, val) && g.votes[jid] !== val) { g.votes[jid] = val; return true }
+    if (g.phase === "vote" && cle === K(S, "vote", g.cle) && P(S, jid).vivant && V.id(val) && cibleOk(S, jid, val) && g.votes[jid] !== val) { g.votes[jid] = val; return true }
     return false;
   },
 
@@ -211,8 +218,8 @@ JEUX.undercover = {
         const [m, e] = EXEMPLE[opts(S).niveau || "n"];
         h += `<div class="atoi"><p class="sur">C'est ton tour</p><p class="t">${nomDe(S, jid)}, dis UN mot sur ton mot</p><p>À voix haute. Exemple pour « ${m} » : ${e}. Pas trop précis, pas trop flou.</p></div>
           <input id="dit" placeholder="Ce que tu as dit (pour la liste)" maxlength="40" autocomplete="off" data-entree="dit-ok">
-          <button class="gros" id="dit-ok" data-a="r" data-pour="${jid}" data-k="${K(S, "dit", g.manche, g.i)}" data-champ="dit">J'ai parlé · au suivant</button>`;
-      } else h += `<div class="atoi calme"><p class="sur">Manche ${g.manche} · tour de parole</p><p class="t">C'est à ${nomDe(S, qui)}</p><p class="aide">Écoute bien : qui ne parle pas de la même chose ?</p></div>`;
+          <button class="gros" id="dit-ok" data-a="r" data-pour="${jid}" data-k="${esc(K(S, "dit", g.manche, g.i))}" data-champ="dit">J'ai parlé · au suivant</button>`;
+      } else h += `<div class="atoi calme"><p class="sur">Manche ${esc(g.manche)} · tour de parole</p><p class="t">C'est à ${nomDe(S, qui)}</p><p class="aide">Écoute bien : qui ne parle pas de la même chose ?</p></div>`;
       h += listeDit(S, jid) + miniCarte(S, jid);
     } else if (g.phase === "debat") {
       h += `<div class="bloc"><p class="sur">Ce qui a été dit</p>${listeDit(S, jid)}</div>
