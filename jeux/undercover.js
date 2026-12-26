@@ -128,7 +128,7 @@ function fin(S) {
 }
 
 JEUX.undercover = {
-  id: "undercover", nom: "Undercover", titre: "Under<em>cover</em>", lettre: "U",
+  id: "undercover", nom: "Undercover", titre: "Under<em>cover</em>", lettre: "U", tele: true,
   couleur: { a: "#c58cff", af: "#61008a" },
   resume: "Mots secrets · 10-30 min", min: 3, max: 20,
   accroche: "Presque tout le monde a le même mot. Un ou deux ont un mot voisin, sans le savoir. Chacun dit un mot, on débat, on vote.",

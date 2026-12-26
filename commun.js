@@ -1,43 +1,9 @@
-const RELAIS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
-const BASE = "soiree-q8m3/";
-const JEUX = { __proto__: null };
 const SOIREE = { a: "#c58cff", af: "#61008a" };
 
-// Les relais sont publics : seul ce que les jeux fabriquent eux-mêmes est accepté.
-const objet = v => !!v && typeof v === "object" && !Array.isArray(v);
-const V = {
-  nb: Number.isFinite,
-  oui: v => typeof v === "boolean",
-  txt: v => typeof v === "string" && v.length <= 400,
-  id: v => typeof v === "string" && /^[a-z0-9]{1,8}$/.test(v),
-  cle: v => typeof v === "string" && /^[\w+/=:-]{0,400}$/.test(v),
-  parmi: (...l) => v => l.includes(v),
-  ou: f => v => v == null || f(v),
-  liste: f => v => Array.isArray(v) && v.every(x => f(x)),
-  table: (cle, f) => v => objet(v) && Object.entries(v).every(([k, x]) => cle(k) && f(x)),
-  forme: o => v => objet(v) && Object.entries(o).every(([k, f]) => f(v[k])),
-};
-V.ids = V.liste(V.id);
-V.comptes = V.table(V.id, V.nb);
-const messageOk = V.forme({ id: V.id, nom: V.txt, n: V.nb, r: V.table(V.cle, () => true), t: V.nb });
-const salleOk = V.forme({
-  code: v => V.txt(v) && /^[A-Z]{4}$/.test(v), n: V.nb, t: V.ou(V.nb), jeu: V.ou(V.cle), choix: V.ou(V.cle), opts: V.table(V.cle, objet),
-  joueurs: V.liste(V.forme({ id: V.id, nom: V.txt, local: V.ou(V.oui), la: V.ou(V.oui) })),
-});
-const reglageOk = (r, v) => v === undefined || (r.type === "nombre" ? V.nb(v) : r.type === "bascule" ? V.oui(v) : r.choix.some(c => c[0] === v));
-function soireeOk(S) {
-  if (!salleOk(S)) return false;
-  if (!S.jeu) return true;
-  const j = JEUX[S.jeu], o = S.opts[S.jeu];
-  return !!j && !!o && j.reglages.every(r => reglageOk(r, o[r.k])) && j.forme(S.g);
-}
-
 const app = document.getElementById("app");
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const melange = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
 const enc = s => [...btoa(unescape(encodeURIComponent(s)))].reverse().join("");
-const dec = s => { try { return decodeURIComponent(escape(atob([...s].reverse().join("")))) } catch { return "?" } };
 const garde = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} },
@@ -52,12 +18,9 @@ function hasard(graine) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-const mmss = ms => { const r = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0") };
-const K = (S, ...p) => [S.n, ...p].join(":");
-const joueurDe = (S, id) => S.joueurs.find(x => x.id === id);
-const nomDe = (S, id) => esc(joueurDe(S, id)?.nom ?? "?");
+const heure = () => moi?.hote ? Date.now() : hote.heure();
 const present = (S, id) => joueurDe(S, id) && joueurDe(S, id).la !== false;
-const minuteur = (fin, txt = "") => `<div class="bloc centre" style="gap:4px">${txt ? `<span class="sur">${txt}</span>` : ""}<span class="minu" data-fin="${esc(fin)}">${mmss(fin - Date.now())}</span></div>`;
+const minuteur = (fin, txt = "") => `<div class="bloc centre" style="gap:4px">${txt ? `<span class="sur">${txt}</span>` : ""}<span class="minu" data-fin="${esc(fin)}">${mmss(fin - heure())}</span></div>`;
 const btnR = (jid, cle, val, label, cls = "choix", pressed) => `<button class="${cls}" data-a="r" data-pour="${esc(jid)}" data-k="${esc(cle)}" data-v="${esc(typeof val === "string" ? val : JSON.stringify(val))}"${pressed !== undefined ? ` aria-pressed="${!!pressed}"` : ""}>${label}</button>`;
 const btnH = (k, label, cls = "second", v = "") => `<button class="${cls}" data-a="h" data-k="${k}" data-v="${esc(v)}">${label}</button>`;
 
@@ -67,13 +30,14 @@ let st = moi?.hote ? garde.get("so-st") : null;
 if (moi?.hote && !st) moi = null;
 let pres = moi && !moi.hote ? garde.get("so-pres") : null;
 let vu = null;
-let clients = [], salle = null;
+let clients = [], salle = null, ecoute = 0, tele = null;
 const vus = new Map();
-const ui = { coupe: false, quitter: false, menu: false, erreur: "", attente: false, passe: null, ajout: false, anim: garde.get("so-anim"), carte: {}, z: {}, phase: null };
+const ui = { coupe: false, quitter: false, menu: false, erreur: "", attente: false, passe: null, ajout: false, anim: garde.get("so-anim"), carte: {}, z: {}, phase: null, releve: "", suspense: null };
 
 function entrer(code) {
   return new Promise((ok, ko) => {
     sortir();
+    ecoute = Date.now();
     if (!window.mqtt) return ko(new Error("hors ligne"));
     const c = code.toUpperCase(), pre = BASE + c + "/";
     let fait = false;
@@ -88,7 +52,7 @@ function entrer(code) {
       });
       cl.on("close", majCoupe);
       cl.on("error", () => {});
-      cl.on("message", (t, b) => { if (t.startsWith(pre)) recu(t.slice(pre.length), b.toString()) });
+      cl.on("message", (t, b, p) => { if (t.startsWith(pre)) recu(t.slice(pre.length), b.toString(), p?.retain) });
       return cl;
     });
     setTimeout(() => { if (!fait) { fait = true; ko(new Error("délai")) } }, 10000);
@@ -97,7 +61,7 @@ function entrer(code) {
 
 function sortir() {
   for (const c of clients) try { c.end(true) } catch {}
-  clients = []; salle = null; vus.clear();
+  clients = []; salle = null; tele = null; vus.clear();
 }
 
 function majCoupe() {
@@ -111,27 +75,70 @@ function diffuser(sujet, obj) {
   for (const c of clients) if (c.connected) c.publish(s, p, { qos: 1, retain: true });
 }
 
-function recu(sujet, texte) {
+function battre(fini) {
+  if (!salle || !moi?.hote) return;
+  const p = JSON.stringify({ id: moi.id, t: Date.now(), fini });
+  for (const c of clients) if (c.connected) c.publish(BASE + salle + "/h", p);
+}
+setInterval(battre, 4000);
+
+function recu(sujet, texte, ancien) {
   let d = null;
   try { d = texte ? JSON.parse(texte) : null } catch { return }
-  if (d && !(sujet === "etat" ? soireeOk(d) : messageOk(d) && sujet === "j/" + d.id)) return;
+  if (d && !(sujet === "etat" ? soireeOk(d) : sujet === "h" ? battementOk(d) : sujet === "tele" ? teleOk(d) : messageOk(d) && sujet === "j/" + d.id)) return;
   if (d && Date.now() - (d.t || 0) > 8 * 3600e3) return;
+  if (sujet === "h") { if (d && !moi?.hote) hote.battre(d); return }
+  if (sujet === "tele") return surTele(d);
   if (sujet === "etat" && !moi?.hote) {
-    if (d && vu && d.code === vu.code && (d.t || 0) < (vu.t || 0)) return;
+    if (d && vu && d.code === vu.code && plusVieux(d, vu) < 0) return;
     vu = d && d.code === moi?.code ? d : null;
     if (vu) {
       ui.attente = false;
       if (pres.n !== vu.n) { pres.n = vu.n; pres.r = {}; garde.set("so-pres", pres); envoyer() }
     }
     render();
+  } else if (sujet === "etat" && d && st && d.code === st.code && (d.regne || 0) !== (st.regne || 0)) {
+    if ((d.regne || 0) > (st.regne || 0)) ceder(d); else publier();
   } else if (sujet.startsWith("j/") && moi?.hote && st) {
     const id = sujet.slice(2);
     if (d) {
       if ((d.t || 0) < (vus.get(id)?.p.t || 0)) return;
-      vus.set(id, { p: d, t: Date.now(), frais: Date.now() - (d.t || 0) < 60000 });
+      vus.set(id, { p: d, t: Date.now(), frais: !ancien || Date.now() - (d.t || 0) < 60000 });
     } else vus.delete(id);
     lireJoueurs();
   }
+}
+
+// La télé voit tout le monde : elle désigne un hôte quand il n'y en a pas, ou qu'il ne répond plus.
+function surTele(d) {
+  const avant = tele?.montre;
+  tele = d && { ...d, vu: Date.now() };
+  if (d?.hote && d.hote === moi?.id && !moi.hote && hote.muet(15000)) return prendreLaMain();
+  if (tele?.montre !== avant) render();
+}
+
+function prendreLaMain() {
+  ui.releve = vu ? `${joueurDe(vu, vu.hote)?.nom ?? "L'hôte"} ne répond plus : c'est toi l'hôte maintenant.` : "Tu ouvres la soirée : c'est toi l'hôte.";
+  st = vu ? { ...vu, regne: (vu.regne || 0) + 1, rl: { [moi.id]: pres.r } }
+    : { code: moi.code, n: 0, jeu: null, choix: null, joueurs: [{ id: moi.id, nom: moi.nom }], opts: {}, g: null, rl: {} };
+  const x = joueurDe(st, moi.id);
+  if (x) x.la = true;
+  Object.assign(moi, { hote: true, t: Date.now() });
+  garde.set("so-moi", moi);
+  ui.attente = false;
+  ecoute = Date.now();
+  publier();
+}
+
+function ceder(d) {
+  pres = { id: moi.id, nom: moi.nom, n: st.n, r: st.rl[moi.id] || {} };
+  moi.hote = false;
+  st = null;
+  ui.passe = null;
+  garde.set("so-moi", moi); garde.set("so-pres", pres); garde.set("so-st", null);
+  vu = null;
+  recu("etat", JSON.stringify(d));
+  envoyer();
 }
 
 setInterval(() => {
@@ -159,16 +166,22 @@ function lireJoueurs() {
     if (!st.jeu && x.nom !== nomPropre(p.nom)) { x.nom = nomPropre(p.nom); change = true }
     if (j && p.r && p.n === st.n) for (const [cle, val] of Object.entries(p.r)) if (j.recevoir(st, id, cle, val)) change = true;
   }
-  for (const x of st.joueurs) if (!x.local && x.id !== moi.id) { const la = presents.has(x.id); if (x.la !== la) { x.la = la; change = true } }
+  // Un hôte qui recharge ou prend la main n'a encore entendu personne : il attend 30 s avant de dire quelqu'un absent.
+  for (const x of st.joueurs) if (!x.local && x.id !== moi.id) {
+    const la = presents.has(x.id) || (x.la !== false && Date.now() - ecoute < 30000);
+    if (x.la !== la) { x.la = la; change = true }
+  }
   if (change) publier();
 }
 
 function publier() {
   const j = JEUX[st.jeu];
   for (let i = 0; i < 6 && j?.avance?.(st); i++);
+  st.hote = moi.id;
   garde.set("so-st", st);
   const { rl, ...pub } = st;
   diffuser("etat", pub);
+  battre();
   render();
 }
 
@@ -237,7 +250,7 @@ async function rejoindre() {
 }
 
 function quitter() {
-  if (moi?.hote) diffuser("etat", null); else if (pres) diffuser("j/" + pres.id, null);
+  if (moi?.hote) { diffuser("etat", null); battre(true) } else if (pres) diffuser("j/" + pres.id, null);
   const vieux = clients;
   clients = []; salle = null; vus.clear();
   setTimeout(() => vieux.forEach(c => { try { c.end() } catch {} }), 800);
@@ -301,6 +314,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-a]");
   if (!b || b.disabled) return;
   const { a, k, v, pour, champ } = b.dataset;
+  ui.releve = "";
   if (a === "r") {
     let val = v;
     if (champ) val = (document.getElementById(champ)?.value || "").trim().slice(0, 40);
@@ -338,7 +352,7 @@ function bip() {
 const bipes = new Set();
 setInterval(() => {
   for (const el of document.querySelectorAll("[data-fin]")) {
-    const f = Number(el.dataset.fin), r = f - Date.now();
+    const f = Number(el.dataset.fin), r = f - heure();
     el.textContent = el.dataset.format === "h" ? heureRestante(r) : mmss(r);
     if (r <= 0 && r > -2000 && !bipes.has(f)) { bipes.add(f); bip() }
   }
@@ -350,7 +364,7 @@ function barre(S) {
   const j = JEUX[S?.jeu];
   return `<div class="barre"><b>${j ? j.titre : "Soi<em>rée</em>"}</b>
     <span>${moi && ui.coupe ? `<span class="tag non">réseau…</span>` : ""}${S?.code ? `<span class="tag">${esc(S.code)}</span>` : ""}
-    <button class="petit" data-a="quitter">${ui.quitter ? "Sûr ?" : "Quitter"}</button></span></div>`;
+    <button class="petit" data-a="quitter">${ui.quitter ? "Sûr ?" : "Quitter"}</button></span></div>${ui.releve ? `<div class="flash">${esc(ui.releve)}</div>` : ""}`;
 }
 
 function vueAccueil() {
@@ -461,6 +475,15 @@ function anim(S) {
   setTimeout(() => { if (ui.anim === a.cle) actions.finAnim() }, 7000);
 }
 
+// La télé fait le suspense : les téléphones ne montrent le rôle qu'après elle, ou au bout de 20 s si elle ne dit rien.
+function suspense(S) {
+  const a = S?.jeu && JEUX[S.jeu].tele && JEUX[S.jeu].anim(S);
+  if (!a || a.cle === ui.anim || !tele || Date.now() - tele.vu > 12000) return false;
+  if (tele.montre === a.cle) { ui.anim = a.cle; garde.set("so-anim", a.cle); return false }
+  if (ui.suspense?.cle !== a.cle) { ui.suspense = { cle: a.cle, t: Date.now() }; setTimeout(render, 20000) }
+  return Date.now() - ui.suspense.t < 19900;
+}
+
 function auto(S) {
   const j = JEUX[S?.jeu];
   if (!j?.auto) return;
@@ -485,23 +508,24 @@ function render() {
   const gardes = {};
   for (const i of app.querySelectorAll("input[id]")) gardes[i.id] = i.value;
   const pos = actif && document.activeElement.selectionStart;
-  const presqueFinis = [...app.querySelectorAll("[data-fin]")].map(el => Number(el.dataset.fin)).filter(f => Math.abs(f - Date.now()) < 2000 && !bipes.has(f));
-  app.innerHTML = typo(!moi ? vueAccueil() : moi.hote ? (st.jeu ? vueJeuHote() : vueSalleHote()) : vueJoueur());
+  const presqueFinis = [...app.querySelectorAll("[data-fin]")].map(el => Number(el.dataset.fin)).filter(f => Math.abs(f - heure()) < 2000 && !bipes.has(f));
+  const attend = moi && suspense(S);
+  app.innerHTML = typo(!moi ? vueAccueil() : attend ? barre(S) + `<div class="atoi calme"><p class="sur">Résultat du vote</p><p class="t">Regarde la télé</p></div>` : moi.hote ? (st.jeu ? vueJeuHote() : vueSalleHote()) : vueJoueur());
   for (const f of presqueFinis) if (!app.querySelector(`[data-fin="${f}"]`)) { bipes.add(f); bip() }
   for (const [id, v] of Object.entries(gardes)) { const i = document.getElementById(id); if (i && v && i.type !== "hidden") i.value = v }
   if (actif) { const i = document.getElementById(actif); if (i) { i.focus(); try { i.setSelectionRange(pos, pos) } catch {} } }
-  if (moi) { anim(S); auto(S) }
+  if (moi) { if (!attend) anim(S); auto(S) }
 }
 
 function demarrer() {
   if (moi?.hote && !soireeOk(st)) { moi = null; st = null }
-  if (moi?.hote && st) entrer(st.code).then(publier).catch(() => render());
-  else if (moi && !moi.hote) {
-    const code = (location.hash.match(/^#([a-zA-Z]{4})$/) || [])[1]?.toUpperCase();
-    if (code && code !== moi.code) { moi = null; pres = null }
-    else {
-      pres ??= { id: moi.id, nom: moi.nom, n: -1, r: {} };
-      ui.attente = true; entrer(moi.code).then(() => setTimeout(() => { ui.attente = false; render() }, 6000)).catch(() => { ui.attente = false; render() }) }
+  const code = (location.hash.match(/^#([a-zA-Z]{4})$/) || [])[1]?.toUpperCase();
+  if (moi && code && code !== moi.code) { moi = null; st = null; pres = null }
+  if (moi?.hote) entrer(st.code).then(publier).catch(() => render());
+  else if (moi) {
+    pres ??= { id: moi.id, nom: moi.nom, n: -1, r: {} };
+    ui.attente = true;
+    entrer(moi.code).then(() => setTimeout(() => { ui.attente = false; render() }, 6000)).catch(() => { ui.attente = false; render() });
   }
   render();
 }
