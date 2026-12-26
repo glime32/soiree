@@ -30,5 +30,6 @@ const essai = (() => {
     base.g.p[id(i)].vivant = false;
     etat({ phase, dernier: id(i), votes: votes(v), cle: "1-" + t, cand: null });
   }
-  return { debut, etat, dire, votes, sortir, id, tous: () => base.joueurs };
+  const tuer = l => { for (const i of l) base.g.p[id(i)].vivant = false };
+  return { debut, etat, dire, votes, sortir, tuer, id, tous: () => base.joueurs };
 })();

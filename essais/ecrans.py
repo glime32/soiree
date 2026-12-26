@@ -38,6 +38,8 @@ SUITE = [
     ("17-mr-white", 2500, "essai.debut(n, 1, 3), essai.etat({ phase: 'vote', dit: essai.dire(n) }), essai.sortir(3, { 0: 3, 1: 3 }, 'fantome'), essai.attendre('verdict')"),
     ("18-wifi", 500, "essai.debut(n), essai.etat({}, { jeu: null }), window.WIFI_LOCAL = { nom: 'Maison', cle: 'exemple' }, btnWifi.click()"),
     ("19-suivre", 500, "$('wifi').hidden = true, btnSuivre.click()"),
+    ("20-beaucoup-de-sortis", 900, "$('saisie').hidden = true, essai.debut(n, 1, 3), essai.tuer([...Array(n - 2).keys()]), essai.etat({ phase: 'vote', dit: essai.dire(n) })"),
+    ("21-autre-jeu", 900, "essai.etat({}, { jeu: 'missions', g: { phase: 'jeu' } })"),
 ]
 with sync_playwright() as p:
     nav = p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)

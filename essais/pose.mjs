@@ -26,6 +26,7 @@ if (await lire("!!S?.jeu")) { console.log("Une partie est en cours sur la télé
 console.log("    ", await lire("navigator.userAgent"));
 const droite = async ou => { const z = await lire("[visualViewport.scale, visualViewport.width, scrollX, scrollY].join(' ')"); dire(ou + " : la page ne rétrécit pas", z === "1 1920 0 0", z) };
 await images("salon vide", 2);
+dire("les onze sons sont prêts", await lire("Object.keys(Sons.faits).length") === 11);
 await lire(readFileSync(R + "essais/partie.js", "utf8").replace("const essai", "window.essai") + ";window.n = 8");
 await lire("essai.debut(8), essai.etat({}, { jeu: null })"); await images("huit suspects arrivent", 2);
 await lire("essai.etat({ phase: 'tour', ordre: [...Array(8).keys()].map(essai.id), i: 2, dit: essai.dire(2) }, { jeu: 'undercover' })"); await images("tour de parole", 2);
@@ -36,6 +37,7 @@ await lire("essai.sortir(1, { 0: 1, 1: 0, 2: 1, 3: 2, 4: 1, 5: 1, 6: 1, 7: 2 })"
 dire("le tampon dit Undercover", await lire("$('verdict').classList.contains('la') && $('tampon').textContent === 'Undercover'"));
 await droite("tampon");
 await lire("essai.etat({ phase: 'fin', gagnant: 'bande' })"); await images("fin de partie", 3);
+dire("l'écran de fin est là", await lire("$('bilan').classList.contains('la') && !$('verdict').classList.contains('la')"));
 await droite("fin");
 dire("aucune erreur", !erreurs.length, erreurs.slice(0, 3).join(" | "));
 await lire("void location.reload()");

@@ -96,13 +96,16 @@ const Decor = (() => {
     }
     sortis(S);
   }
-  // Les joueurs sortis, en petit sur le sol, avec leur rôle : seulement avec #sortis dans l'adresse.
-  const SOL = location.hash === "#sortis";
+  // Les joueurs sortis, en petit sur le sol, avec leur rôle. À plus de cinq, la couleur du rôle passe sous le nom ;
+  // à plus de neuf, sous la tête : il n'y a plus la place d'écrire.
   function sortis(S) {
-    const l = SOL && S?.g ? S.g.ids.filter(id => !S.g.p[id].vivant && !places.has(id)) : [], cles = l.join();
+    const l = S?.jeu === "undercover" ? S.g.ids.filter(id => !S.g.p[id].vivant && !places.has(id)) : [], cles = l.join();
     if ($("sortis").dataset.cles === cles) return;
     $("sortis").dataset.cles = cles;
-    $("sortis").innerHTML = l.map(id => `<p><img src="${image(perso(id) + "-tete-calme")}">${esc(nom(S, id))}<b>${ROLES[S.g.p[id].role][0]}</b></p>`).join("");
+    $("sortis").innerHTML = l.map(id => {
+      const [role, couleur] = ROLES[S.g.p[id].role], n = esc(nom(S, id)), tete = image(perso(id) + "-tete-calme"), fond = `style="background:${couleur};color:#17130f"`;
+      return `<p>${l.length > 9 ? `<img src="${tete}" ${fond}>` : `<img src="${tete}">` + (l.length > 5 ? `<span ${fond}>${n}</span>` : `<span>${n}</span><b>${role}</b>`)}</p>`;
+    }).join("");
   }
   const peur = (ids, oui) => { for (const id of ids) places.get(id)?.e.classList.toggle("peur", oui) };
   const calmer = () => { $("gens").classList.remove("tremble"); peur(places.keys(), false) };
@@ -210,10 +213,10 @@ const Decor = (() => {
   }
   const montrer = (id, oui) => $(id).classList.toggle("la", oui);
 
-  function vider() {
+  function vider(finit) {
     for (const t of plus.splice(0)) clearTimeout(t);
     $("pions").innerHTML = "";
-    for (const p of ["cellule", "verdict", "bilan"]) montrer(p, false);
+    for (const p of finit ? ["cellule"] : ["cellule", "verdict", "bilan"]) montrer(p, false);
     $("horloge").classList.remove("la");
     $("affiche").hidden = $("boutons").hidden = true;
     seconde = -1;
@@ -265,6 +268,7 @@ const Decor = (() => {
     resultat(S) { aligner(S, vivants(S), dits(S)); if (!$("verdict").classList.contains("la")) preparer(S, S.g.dernier); montrer("verdict", true) },
     fantome(S) { ecrans.resultat(S); ecrire($("v-suite"), "Dernière chance : dis le mot des innocents à voix haute") },
     fin(S) {
+      if (avant === "fin") return;
       const g = S.g, bon = { bande: "b", louches: "l", fantome: "f" }[g.gagnant];
       ecrire($("b-titre"), { b: "Les innocents gagnent", l: "Les Undercovers gagnent", f: "Mr White gagne" }[bon] || "Fin");
       $("bilan").style.background = ROLES[bon]?.[1] || "#dfe3d2";
@@ -278,10 +282,10 @@ const Decor = (() => {
         e.style.transform = `translate(${o.x + (o.pas - o.l) / 2}px,${o.y}px) scale(${o.k})`;
         tenir(e.querySelector("b"), nom(S, id), "800 %px Titre", 58, 214, 26);
         tenir(e.querySelector("span"), ROLES[role][0], "600 %px Corps", 36, 214, 25);
-        if (gagne) for (let i = 0; i < 6; i++) va(e.firstChild, [{ transform: "none" }, { transform: "translateY(-46px)" }, { transform: "none" }], .3 + i * .62 + o.i * .07, .5, "ease-out");
+        if (gagne) for (let i = 0; i < 6; i++) va(e.firstChild, [{ transform: "none" }, { transform: "translateY(-46px)" }, { transform: "none" }], .6 + i * .62 + o.i * .07, .5, "ease-out");
       }
-      montrer("bilan", true);
-      Sons.fin(bon);
+      // Le temps de se dessiner hors de l'écran ; le tampon reste affiché en attendant.
+      tard(.3, () => { montrer("bilan", true); montrer("verdict", false); Sons.fin(bon) });
     },
   };
 
@@ -344,7 +348,7 @@ const Decor = (() => {
   };
   for (const [n, f] of Object.entries(ecrans)) API[n] = S => {
     const reste = avant === n || (n === "vote" && avant === "debat") || (avant === "revele" && ["resultat", "fantome", "egalite"].includes(n));
-    if (!reste) vider();
+    if (!reste) vider(n === "fin");
     if (n === "vote" && avant === "debat") { $("horloge").classList.remove("la"); calmer() }
     f(S);
     avant = n;

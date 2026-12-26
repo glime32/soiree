@@ -39,10 +39,12 @@ h1, .gros, .code, .volet, .tampon, .pancarte b { font-family: Titre, sans-serif;
 #gens.tremble .suspect { animation: tremble .16s infinite linear; }
 @keyframes tremble { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
-#sortis { position: absolute; z-index: 5; left: 0; bottom: 6px; width: 1920px; display: flex; justify-content: center; gap: 36px; font-size: 28px; font-weight: 700; color: var(--creme); }
-#sortis p { display: flex; align-items: center; gap: 10px; }
-#sortis img { width: 58px; height: 58px; }
-#sortis b { background: var(--encre); border-radius: 6px; padding: 4px 12px; }
+#sortis { position: absolute; z-index: 5; left: 0; bottom: 6px; width: 1920px; display: flex; justify-content: center; align-items: flex-end; gap: 1em; font-size: 28px; font-weight: 700; color: var(--creme); }
+#sortis p { display: flex; align-items: center; gap: .36em; white-space: nowrap; min-width: 0; }
+#sortis img { width: 2.07em; height: 2.07em; flex: none; }
+#sortis span { max-width: 6.4em; min-width: 2em; overflow: hidden; text-overflow: ellipsis; }
+#sortis b, #sortis span[style] { background: var(--encre); border-radius: 6px; padding: .14em .43em; }
+#sortis img[style] { border-radius: 50%; padding: 4px; }
 
 .ombre { position: absolute; top: 0; height: 1080px; background: var(--nuit); opacity: 0; will-change: opacity; transition: opacity .25s; }
 #penombre { background: var(--nuit); opacity: 0; will-change: opacity; }
