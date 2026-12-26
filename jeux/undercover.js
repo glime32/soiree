@@ -128,7 +128,7 @@ function fin(S) {
 }
 
 JEUX.undercover = {
-  id: "undercover", nom: "Undercover", titre: "Under<em>cover</em>", lettre: "U", tele: true,
+  id: "undercover", nom: "Undercover", titre: "Under<em>cover</em>", lettre: "U",
   couleur: { a: "#c58cff", af: "#61008a" },
   resume: "Mots secrets · 10-30 min", min: 3, max: 20,
   accroche: "Presque tout le monde a le même mot. Un ou deux ont un mot voisin, sans le savoir. Chacun dit un mot, on débat, on vote.",
@@ -201,6 +201,12 @@ JEUX.undercover = {
     const p = P(S, g.dernier);
     const [, , nom, c] = ROLE[p.role];
     return { cle: K(S, g.manche, g.dernier, g.cle), c, html: `<p class="sur rv1">Éliminé</p><p class="rv-nom rv1">${nomDe(S, g.dernier)}</p><p class="rv-pre">était…</p><p class="rv-role">${nom}</p>` };
+  },
+
+  // Ce que la télé dévoile elle-même, et que les téléphones attendent.
+  tele(S) {
+    const g = S.g;
+    return g?.phase === "egalite" ? K(S, g.manche, "x", g.cle) : ["resultat", "fantome"].includes(g?.phase) ? K(S, g.manche, g.dernier, g.cle) : null;
   },
 
   vue(S, jid, r) {

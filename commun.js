@@ -477,10 +477,10 @@ function anim(S) {
 
 // La télé fait le suspense : les téléphones ne montrent le rôle qu'après elle, ou au bout de 20 s si elle ne dit rien.
 function suspense(S) {
-  const a = S?.jeu && JEUX[S.jeu].tele && JEUX[S.jeu].anim(S);
-  if (!a || a.cle === ui.anim || !tele || Date.now() - tele.vu > 12000) return false;
-  if (tele.montre === a.cle) { ui.anim = a.cle; garde.set("so-anim", a.cle); return false }
-  if (ui.suspense?.cle !== a.cle) { ui.suspense = { cle: a.cle, t: Date.now() }; setTimeout(render, 20000) }
+  const cle = S?.jeu && JEUX[S.jeu].tele?.(S);
+  if (!cle || cle === ui.anim || !tele || Date.now() - tele.vu > 12000) return false;
+  if (tele.montre === cle) { ui.anim = cle; garde.set("so-anim", cle); return false }
+  if (ui.suspense?.cle !== cle) { ui.suspense = { cle, t: Date.now() }; setTimeout(render, 20000) }
   return Date.now() - ui.suspense.t < 19900;
 }
 

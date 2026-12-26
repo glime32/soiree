@@ -13,6 +13,22 @@ On crée une soirée, les amis scannent le QR code ou tapent le code de 4 lettre
 
 Chacun sur son téléphone (4G ou Wi-Fi), ou un seul téléphone qu'on se passe pour ceux qui n'en ont pas.
 
+## L'Undercover sur la télé
+
+![Une partie sur la télé : les votes tombent un par un, puis le tampon](docs/tele.webp)
+
+Une appli pour télé Samsung (Tizen) montre ce que tout le monde regarde ensemble : le QR code et les joueurs qui arrivent, à qui le tour, le minuteur, les votes un par un, puis « était Undercover » ou « était innocent ». Chaque mot secret reste sur le téléphone. Le jeu marche pareil sans télé, et la partie continue sur les téléphones si on l'éteint.
+
+Un téléphone tient la partie, le premier arrivé si la télé a ouvert la salle. S'il disparaît plus de 30 secondes, la télé passe la main à un autre joueur, au même endroit de la partie. Les minuteurs suivent tous l'heure de ce téléphone, même quand une horloge est fausse.
+
+```sh
+python3 tele/construire.py                                  # fait tele/construit/Undercover.wgt
+aerotizen --tv ADRESSE install tele/construit/Undercover.wgt
+python3 essais/tele.py partie                               # une télé et quatre téléphones cachés (Playwright)
+```
+
+Il faut une télé en mode développeur. Pour une autre adresse que `glime32.github.io/soiree`, change `PAGE` dans `tele/liaison.js`. Les personnages sont dessinés dans `tele/dessin/gens.js`.
+
 ## Avoir sa propre copie
 
 Rien à compiler. Copie le dépôt (Fork) et active GitHub Pages, ou sers le dossier :

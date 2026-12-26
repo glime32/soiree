@@ -13,6 +13,22 @@ One person creates a room. Friends scan the QR code or type the 4-letter code, a
 
 Each player on their own phone, or one phone passed around for those who don't have theirs.
 
+## Undercover on the TV
+
+![A game on the TV: votes drop one by one, then the stamp](docs/tele.webp)
+
+An app for Samsung TVs (Tizen) shows what everybody watches together: the QR code and the players joining, whose turn it is, the timer, the votes one by one, then "était Undercover" or "était innocent". Each secret word stays on the phone. The game works the same without a TV, and goes on on the phones if you turn it off.
+
+One phone runs the game: the first one to join if the TV opened the room. If it goes silent for more than 30 seconds, the TV hands the game over to another player, right where it was. All timers follow that phone's clock, even when another clock is wrong.
+
+```sh
+python3 tele/construire.py                                  # builds tele/construit/Undercover.wgt
+aerotizen --tv ADDRESS install tele/construit/Undercover.wgt
+python3 essais/tele.py partie                               # one TV and four hidden phones (Playwright)
+```
+
+The TV must be in developer mode. For an address other than `glime32.github.io/soiree`, change `PAGE` in `tele/liaison.js`. The characters are drawn in `tele/dessin/gens.js`.
+
 ## Run your own copy
 
 There is nothing to build. Fork the repository and turn on GitHub Pages, or serve the folder:

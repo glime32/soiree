@@ -65,22 +65,22 @@ function arbitrer() {
 function signaler() { lien.envoyer(BASE + code + "/tele", { hote: designe?.id ?? null, montre, t: Date.now() }) }
 
 function afficher() {
-  const g = S?.jeu === "undercover" ? S.g : null, a = g && JEUX.undercover.anim(S);
+  const g = S?.jeu === "undercover" ? S.g : null, cle = g && JEUX.undercover.tele(S);
   $("reseau").textContent = !relie ? "Connexion…" : S?.hote && S.jeu && hote.vu && hote.muet(12000) ? `${joueurDe(S, S.hote)?.nom ?? "L'hôte"} ne répond plus` : "";
-  if (a && a.cle !== montre && !neuf) {
-    if (enCours === a.cle) return;
-    enCours = a.cle;
-    ecran("revele");
-    return Decor.reveler(S, () => { if (enCours === a.cle) { montre = a.cle; enCours = null; signaler(); afficher() } });
+  if (cle && cle !== montre && !neuf) {
+    if (enCours === cle) return;
+    enCours = cle;
+    document.body.dataset.ecran = "revele";
+    return Decor.reveler(S, () => { if (enCours === cle) { montre = cle; enCours = null; signaler(); afficher() } });
   }
-  if (a) montre = a.cle;
+  if (cle) montre = cle;
   enCours = null;
   ecran(!S?.jeu ? "salon" : !g ? "ailleurs" : g.phase);
 }
 
 function ecran(nom) {
   document.body.dataset.ecran = nom;
-  Decor[nom]?.(S);
+  Decor[nom](S);
 }
 
 setInterval(arbitrer, 4000);
@@ -88,7 +88,19 @@ setInterval(() => {
   if (S?.jeu === "undercover" && S.g.phase === "debat") Decor.temps(Math.max(0, S.g.fin - hote.heure()));
 }, 100);
 
-// La télécommande : OK pour suivre une soirée déjà lancée, Retour pour fermer.
+// Le Wi-Fi vient du paquet installé (construire.py), jamais du dépôt. Sans lui, pas de bouton.
+const [btnWifi, btnSuivre] = $("boutons").children;
+btnWifi.hidden = !window.WIFI_LOCAL;
+let choisi = btnWifi.hidden ? btnSuivre : btnWifi;
+function choisir(b) { choisi = b; for (const x of [btnWifi, btnSuivre]) x.classList.toggle("ici", x === b) }
+choisir(choisi);
+btnSuivre.onclick = () => { Object.assign(saisie, { ouverte: true, i: 0 }); saisie.montrer() };
+btnWifi.onclick = () => {
+  const w = window.WIFI_LOCAL, e = s => String(s).replace(/([\\;,:"])/g, "\\$1");
+  $("wifi").innerHTML = `<p>Scanne pour te connecter à « ${esc(w.nom)} »</p><div class="carre">${Salle.qr(`WIFI:T:${w.cle ? "WPA" : "nopass"};S:${e(w.nom)};P:${e(w.cle)};;`)}</div><p>Le jeu marche aussi en 4G</p>`;
+  $("wifi").hidden = false;
+};
+
 const saisie = {
   ouverte: false, l: [0, 0, 0, 0], i: 0,
   montrer() {
@@ -112,7 +124,9 @@ document.addEventListener("keydown", e => {
     saisie.ouverte = false;
     return saisie.montrer();
   }
-  if (k === 13 && !S?.jeu) { Object.assign(saisie, { ouverte: true, i: 0 }); return saisie.montrer() }
+  if (!$("wifi").hidden) { if (retour || k === 13) { $("wifi").hidden = true; $("wifi").innerHTML = "" } return }
+  if (!S?.jeu && k === 13) return choisi.click();
+  if (!S?.jeu && (k === 38 || k === 40)) return choisir(k === 38 && !btnWifi.hidden ? btnWifi : btnSuivre);
   if (!retour) return;
   if (Date.now() - sortie < 4000) return quitter();
   sortie = Date.now();

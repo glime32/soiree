@@ -5,15 +5,50 @@
 <title>Undercover</title>
 <link rel="stylesheet" href="tele.css">
 <body data-ecran="salon">
-<h1 id="titre"></h1>
-<main id="corps"></main>
+
+<div class="plan" id="mur"><b></b><i data-h="1 m 90" style="top:330px"></i><i data-h="1 m 80" style="top:450px"></i><i data-h="1 m 70" style="top:570px"></i><i data-h="1 m 60" style="top:690px"></i><i data-h="1 m 50" style="top:810px"></i></div>
+<div id="entete"><div id="panneau"><h1 id="titre"></h1><p id="sous"></p></div></div>
+<div id="affiche" hidden></div>
+<div id="boutons" hidden><button>QR Wi-Fi</button><button>Suivre une soirée déjà lancée</button></div>
+<div id="gens"></div>
+<div id="sortis"></div>
+<div id="horloge"><div class="case" id="dizaines" hidden></div><div class="case" id="minutes"></div><i>:</i><div class="case" id="dix"></div><div class="case" id="secondes"></div></div>
+<div id="pions"></div>
+<div id="ombres"></div>
+<div class="plan" id="penombre"></div>
+
+<div class="plan attente" id="cellule">
+  <div class="jour"></div>
+  <div class="phrase" id="c-phrase"><b id="c-nom"></b><span>était…</span></div>
+  <div class="grand" id="c-grand"><img id="c-qui" alt=""></div>
+  <div class="noir" id="c-noir"></div>
+</div>
+<div class="plan attente" id="verdict"><div class="plan" id="v-tout">
+  <p class="phrase" id="v-phrase"></p>
+  <div class="grand"><img id="v-qui" alt=""><img id="lunettes" src="gens/lunettes.webp" alt=""></div>
+  <div class="tampon" id="tampon"></div>
+  <div class="tetes" id="v-tetes"></div>
+  <p class="suite" id="v-suite"></p>
+</div></div>
+<div class="plan attente" id="bilan">
+  <h1 id="b-titre"></h1>
+  <div class="mots"><p>Innocents<b id="b-bon"></b></p><p>Undercovers<b id="b-autre"></b></p></div>
+  <div class="sol"></div>
+  <div id="b-gens"></div>
+</div>
+
 <p id="reseau"></p>
 <p id="sortie" hidden>Appuie encore sur Retour pour fermer. La partie continue sur les téléphones.</p>
-<div id="saisie" hidden><p>Le code affiché sur le téléphone de l'hôte</p><div id="lettres"></div><p class="aide">Flèches pour choisir, OK pour valider</p></div>
+<div class="fenetre" id="saisie" hidden><p>Le code affiché sur le téléphone de l'hôte</p><div id="lettres"></div><p>Flèches pour choisir, OK pour valider</p></div>
+<div class="fenetre" id="wifi" hidden></div>
+
 <script src="$WEBAPIS/webapis/webapis.js"></script>
 <script src="../lib/qrcode.js"></script>
 <script src="../lib/salle.js"></script>
 <script src="../base.js"></script>
 <script src="../jeux/undercover.js"></script>
+<script src="wifi.local.js"></script>
+<script src="sons.js"></script>
 <script src="liaison.js"></script>
 <script src="decor.js"></script>
+<script src="debut.js"></script>

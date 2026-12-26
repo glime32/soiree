@@ -5,6 +5,7 @@
     <author href="https://github.com/glime32">glime32</author>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
+    <icon src="icon_16b9.png" width="1920" height="1080"/>
     <icon src="icon.png" width="512" height="512"/>
     <name>Undercover</name>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
