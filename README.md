@@ -13,6 +13,8 @@ On crée une soirée, les amis scannent le QR code ou tapent le code de 4 lettre
 
 Chacun sur son téléphone (4G ou Wi-Fi), ou un seul téléphone qu'on se passe pour ceux qui n'en ont pas.
 
+**Télécharger :** [dernière version](https://github.com/glime32/soiree/releases/latest), prêt à servir.
+
 ## L'Undercover sur la télé
 
 ![Une partie sur la télé : les votes tombent un par un, puis le tampon](docs/tele.webp)

@@ -31,6 +31,8 @@ The TV must be in developer mode. For an address other than `glime32.github.io/s
 
 ## Run your own copy
 
+**Download:** [latest release](https://github.com/glime32/soiree/releases/latest), ready to use.
+
 There is nothing to build. Fork the repository and turn on GitHub Pages, or serve the folder:
 
 ```sh
