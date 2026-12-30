@@ -71,13 +71,15 @@ function majCoupe() {
 
 function diffuser(sujet, obj) {
   if (!salle) return;
-  const s = BASE + salle + "/" + sujet, p = obj ? JSON.stringify({ ...obj, t: Date.now() }) : "";
+  const s = BASE + salle + "/" + sujet, p = obj ? JSON.stringify({ t: Date.now(), ...obj }) : "";
   for (const c of clients) if (c.connected) c.publish(s, p, { qos: 1, retain: true });
 }
 
 function battre(fini) {
   if (!salle || !moi?.hote) return;
-  const p = JSON.stringify({ id: moi.id, t: Date.now(), fini });
+  // v : l'état que tous devraient avoir. Un relais ne le renvoie pas toujours après une coupure, le téléphone en retard le redemande.
+  const v = !fini && Date.now() - st.t > 1500 ? st.t : undefined;
+  const p = JSON.stringify({ id: moi.id, t: Date.now(), fini, v });
   for (const c of clients) if (c.connected) c.publish(BASE + salle + "/h", p);
 }
 setInterval(battre, 4000);
@@ -87,11 +89,15 @@ function recu(sujet, texte, ancien) {
   try { d = texte ? JSON.parse(texte) : null } catch { return }
   if (d && !(sujet === "etat" ? soireeOk(d) : sujet === "h" ? battementOk(d) : sujet === "tele" ? teleOk(d) : messageOk(d) && sujet === "j/" + d.id)) return;
   if (d && Date.now() - (d.t || 0) > 8 * 3600e3) return;
-  if (sujet === "h") { if (d && !moi?.hote) hote.battre(d); return }
+  if (sujet === "h") {
+    if (d && !moi?.hote) { hote.battre(d); if (d.v && d.v !== vu?.t) envoyer() }
+    return;
+  }
   if (sujet === "tele") return surTele(d);
   if (sujet === "etat" && !moi?.hote) {
     if (d && vu && d.code === vu.code && plusVieux(d, vu) < 0) return;
     vu = d && d.code === moi?.code ? d : null;
+    ui.finie = !d;
     if (vu) {
       ui.attente = false;
       if (pres.n !== vu.n) { pres.n = vu.n; pres.r = {}; garde.set("so-pres", pres); envoyer() }
@@ -106,6 +112,7 @@ function recu(sujet, texte, ancien) {
       vus.set(id, { p: d, t: Date.now(), frais: !ancien || Date.now() - (d.t || 0) < 60000 });
     } else vus.delete(id);
     lireJoueurs();
+    if (d && "vu" in d && d.vu !== st.t && Date.now() - st.t > 1500) publier();
   }
 }
 
@@ -146,7 +153,7 @@ setInterval(() => {
   if (moi?.hote && st) lireJoueurs(); else envoyer();
 }, 10000);
 
-function envoyer() { if (pres && moi && !moi.hote) diffuser("j/" + pres.id, pres) }
+function envoyer() { if (pres && moi && !moi.hote) diffuser("j/" + pres.id, { ...pres, vu: vu?.t || 0 }) }
 
 const nomPropre = n => String(n || "").trim().slice(0, 20) || "Sans nom";
 
@@ -178,6 +185,7 @@ function publier() {
   const j = JEUX[st.jeu];
   for (let i = 0; i < 6 && j?.avance?.(st); i++);
   st.hote = moi.id;
+  st.t = Date.now();
   garde.set("so-st", st);
   const { rl, ...pub } = st;
   diffuser("etat", pub);
@@ -256,7 +264,7 @@ function quitter() {
   setTimeout(() => vieux.forEach(c => { try { c.end() } catch {} }), 800);
   moi = null; st = null; vu = null; pres = null;
   garde.set("so-moi", null); garde.set("so-st", null); garde.set("so-pres", null);
-  Object.assign(ui, { quitter: false, menu: false, passe: null, attente: false, carte: {}, z: {} });
+  Object.assign(ui, { quitter: false, menu: false, passe: null, attente: false, finie: false, carte: {}, z: {} });
   history.replaceState(null, "", location.pathname);
   render();
 }
@@ -310,7 +318,13 @@ const actions = {
   finAnim() { document.getElementById("anim").innerHTML = "" },
 };
 
+// Redessiner sous un doigt posé ferait perdre le toucher : l'écran attend qu'il se lève, 400 ms au plus.
+let appui = 0, redessin = null;
+document.addEventListener("pointerdown", () => { appui = Date.now() }, true);
+for (const e of ["pointerup", "pointercancel"]) document.addEventListener(e, () => setTimeout(() => { appui = 0; if (redessin) render() }, 50), true);
+
 document.addEventListener("click", e => {
+  appui = 0;
   const b = e.target.closest("[data-a]");
   if (!b || b.disabled) return;
   const { a, k, v, pour, champ } = b.dataset;
@@ -453,6 +467,7 @@ function vueJeuHote() {
 
 function vueJoueur() {
   const h = barre(vu || moi);
+  if (!vu && ui.finie) return h + `<div class="bloc"><p class="grand">La soirée est finie</p><p class="aide">L'hôte a quitté. Pour rejouer, l'un de vous touche « Quitter » puis crée une nouvelle soirée.</p></div>`;
   if (!vu) return h + `<div class="bloc"><p class="grand">${ui.attente ? "Connexion…" : "On attend l'hôte"}</p><p class="aide">${ui.attente ? "" : `Aucun tel n'ouvre la soirée ${esc(moi.code)} pour l'instant. Vérifie le code, ou attends que l'hôte rouvre la page.`}</p></div>`;
   const e = joueurDe(vu, moi.id);
   if (!e) return h + `<div class="bloc"><p class="grand">Tu arrives…</p><p class="aide">L'hôte va te voir apparaître dans quelques secondes.</p></div>`;
@@ -497,6 +512,10 @@ function auto(S) {
 const typo = h => h.replace(/« /g, "« ").replace(/ ([»:?!;])/g, " $1");
 
 function render() {
+  clearTimeout(redessin);
+  redessin = null;
+  const reste = appui + 400 - Date.now();
+  if (reste > 0) { redessin = setTimeout(render, reste); return }
   const S = moi?.hote ? st : vu;
   const j = JEUX[S?.jeu] || JEUX[S?.choix];
   const c = j?.couleur || SOIREE;

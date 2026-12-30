@@ -24,9 +24,9 @@ p { margin: 0 }
 .sur { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gris); font-weight: 700 }
 .aide { color: var(--gris); font-size: 15px }
 .centre { text-align: center }
-.barre { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px }
+.barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px }
 .barre b { font-family: var(--titre); font-size: 20px; white-space: nowrap }
-.barre > span { display: flex; gap: 6px; align-items: center }
+.barre > span { display: flex; margin-left: auto; gap: 6px; align-items: center }
 .bloc { background: var(--fond); border: 1px solid var(--trait); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 .bloc.hote { border-style: dashed }
 .atoi { background: var(--af); color: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px }

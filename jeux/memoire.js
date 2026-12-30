@@ -86,8 +86,8 @@ const dessin = c => rang(c) > 10 && rang(c) < 14 ? `cartes/${"vdr"[rang(c) - 11]
 const face = (c, cls = "") => `<span class="cj ${ens(c) < 2 ? "rouge" : ""} ${dessin(c) && "figure"} ${cls}" role="img" aria-label="${long(rang(c))} de ${NOM_ENS[ens(c)]}">${dessin(c) && `<img src="${dessin(c)}" alt="">`}<span class="coin"><b>${court(rang(c))}</b>${svg(ens(c))}</span></span>`;
 const L = i => "ABCDEFGHIJKLMNOP"[i];
 const noires = () => garde.get("so-cartes") === "noires";
-const chrono = (g, txt) => `<div class="chrono"><span class="sur">${txt}</span><span class="minu" data-fin="${esc(g.fin)}">${mmss(g.fin - Date.now())}</span></div>`;
-const noms = (S, l) => l.map(x => nomDe(S, x.id)).join(" et ");
+const chrono = (g, txt) => `<div class="chrono"><span class="sur">${txt}</span><span class="minu" data-fin="${esc(g.fin)}">${mmss(g.fin - heure())}</span></div>`;
+const noms = (S, l) => { const n = l.map(x => nomDe(S, x.id)), fin = n.pop(); return n.length ? n.join(", ") + " et " + fin : fin };
 
 function dos(jid, cle, sel, i) {
   const pris = sel.c.includes(i);
@@ -105,11 +105,12 @@ JEUX.memoire = {
   get couleur() { return noires() ? { a: "#6fb4ff", af: "#124a8a" } : { a: "#ff8a94", af: "#8a1226" } },
   resume: "Mémoire et poker · 5-15 min", min: 2, max: 20,
   accroche: "16 cartes à retenir en quelques secondes, puis on les cache. À toi de retrouver les deux qui font la meilleure main de poker.",
-  regles: `<p>16 cartes s'affichent, les mêmes pour tout le monde. Retiens-en le plus possible : elles se retournent vite.</p>
-    <p>Trois cartes communes apparaissent. En secret, chacun choisit 2 cartes retournées pour faire une main de 5 avec les communes. Deux joueurs peuvent prendre la même carte.</p>
+  regles: `<p>16 cartes s'affichent, les mêmes pour tout le monde. Retiens-en le plus possible : au bout du temps, elles se retournent et il ne reste qu'une lettre au dos de chacune, de A à P.</p>
+    <p>Trois cartes communes apparaissent, visibles par tous. En secret, chacun choisit 2 des 16 cartes cachées : avec les 3 communes, elles font sa main de 5 cartes. Deux joueurs peuvent prendre la même carte. Une fois ton choix joué, il ne change plus.</p>
     <p>On a le droit de parler, donc de mentir : « la G, c'est un as, je suis sûr ».</p>
-    <p>La meilleure main gagne 1 point, ou 2 points si aucune main plus forte n'était possible. À égalité parfaite, chacun marque. Sans 2 cartes choisies à la fin du temps, pas de main.</p>
-    <p>De la plus forte à la plus faible : quinte flush, carré, full, couleur (5 cartes du même signe), suite, brelan, double paire, paire, carte haute. À main égale, les cartes les plus hautes l'emportent.</p>`,
+    <p>La meilleure main gagne 1 point, ou 2 points si aucune main plus forte n'était possible. À égalité parfaite, chacun marque. À la fin du temps, 2 cartes touchées comptent même sans avoir validé ; avec moins de 2, pas de main.</p>
+    <p>De la plus forte à la plus faible : quinte flush (une suite, toute du même signe), carré (4 cartes de même valeur), full (un brelan et une paire), couleur (5 cartes du même signe), suite (5 valeurs qui se suivent), brelan (3 de même valeur), double paire, paire (2 de même valeur), carte haute (rien de tout ça).</p>
+    <p>L'as est la plus haute carte ; il peut aussi commencer la suite as, 2, 3, 4, 5. Entre deux mains du même genre, les cartes les plus hautes l'emportent.</p>`,
   reglages: [
     { k: "memo", nom: "Temps pour retenir", type: "nombre", principal: true, min: 10, max: 60, pas: 5, def: 20, affiche: v => v + " s" },
     { k: "nb", nom: "Nombre de manches", aide: "≈ 1 min 30 par manche", type: "nombre", min: 1, max: 15, def: 5 },
@@ -176,14 +177,15 @@ JEUX.memoire = {
   ecran(S, jid, r) {
     const g = S.g;
     const n = esc(`Manche ${g.rev}/${opts(S).nb}`);
-    if (g.phase === "memo") return chrono(g, `${n} · retiens tout`) + `<div class="tapis">${tapis(g).map(c => face(c)).join("")}</div>`;
+    const dedans = g.ids.includes(jid), attend = dedans ? "" : `<p class="aide centre">Tu joueras à la prochaine ${g.rev < opts(S).nb ? "manche" : "partie"}.</p>`;
+    if (g.phase === "memo") return chrono(g, `${n} · retiens tout`) + `<div class="tapis">${tapis(g).map(c => face(c)).join("")}</div>${attend}`;
     const table = JSON.parse(dec(g.table)).map(c => face(c)).join("");
     if (g.phase === "choix") {
-      const cle = K(S, "c", g.rev), sel = r[cle] || choix(S, jid), dedans = g.ids.includes(jid);
+      const cle = K(S, "c", g.rev), sel = r[cle] || choix(S, jid);
       const fait = presents(S).filter(id => choix(S, id).ok).length;
       return `<div class="communes">${table}${chrono(g, n)}</div>
         <div class="tapis">${[...Array(16).keys()].map(i => dos(jid, cle, dedans ? sel : { c: [], ok: 1 }, i)).join("")}</div>
-        ${!dedans ? `<p class="aide centre">Tu joueras à la prochaine manche.</p>`
+        ${!dedans ? attend
           : sel.ok ? `<p class="aide centre">Cartes ${sel.c.map(L).join(" et ")} jouées. ${fait}/${presents(S).length} ont choisi.</p>`
           : sel.c.length === 2 ? btnR(jid, cle, { c: sel.c, ok: 1 }, `Jouer la ${L(sel.c[0])} et la ${L(sel.c[1])}`, "gros")
           : `<button class="gros" disabled>Choisis ${sel.c.length ? "encore 1 carte" : "2 cartes"}</button>`}`;
