@@ -101,6 +101,7 @@ function recu(sujet, texte, ancien) {
     if (vu) {
       ui.attente = false;
       if (pres.n !== vu.n) { pres.n = vu.n; pres.r = {}; garde.set("so-pres", pres); envoyer() }
+      if (vu.relais === moi.id) return prendreLaMain();
     }
     render();
   } else if (sujet === "etat" && d && st && d.code === st.code && (d.regne || 0) !== (st.regne || 0)) {
@@ -125,9 +126,11 @@ function surTele(d) {
 }
 
 function prendreLaMain() {
-  ui.releve = vu ? `${joueurDe(vu, vu.hote)?.nom ?? "L'hôte"} ne répond plus : c'est toi l'hôte maintenant.` : "Tu ouvres la soirée : c'est toi l'hôte.";
+  ui.releve = vu ? `${joueurDe(vu, vu.parti || vu.hote)?.nom ?? "L'hôte"} ${vu.parti ? "a quitté" : "ne répond plus"} : c'est toi l'hôte maintenant.` : "Tu ouvres la soirée : c'est toi l'hôte.";
   st = vu ? { ...vu, regne: (vu.regne || 0) + 1, rl: { [moi.id]: pres.r } }
     : { code: moi.code, n: 0, jeu: null, choix: null, joueurs: [{ id: moi.id, nom: moi.nom }], opts: {}, g: null, rl: {} };
+  delete st.relais;
+  delete st.parti;
   const x = joueurDe(st, moi.id);
   if (x) x.la = true;
   Object.assign(moi, { hote: true, t: Date.now() });
@@ -257,8 +260,20 @@ async function rejoindre() {
   }
 }
 
+// Le relais va au téléphone entendu le plus récemment : un écran verrouillé ne reprendrait pas la partie.
+function passerLaMain() {
+  const libres = st.joueurs.filter(x => x.id !== moi.id && !x.local && x.la !== false);
+  const suivant = libres.sort((a, b) => (vus.get(b.id)?.t || 0) - (vus.get(a.id)?.t || 0))[0];
+  if (!suivant) return false;
+  const moiMeme = joueurDe(st, moi.id);
+  if (moiMeme) moiMeme.la = false;
+  const { rl, ...pub } = st;
+  diffuser("etat", { ...pub, t: Date.now(), hote: suivant.id, relais: suivant.id, parti: moi.id });
+  return true;
+}
+
 function quitter() {
-  if (moi?.hote) { diffuser("etat", null); battre(true) } else if (pres) diffuser("j/" + pres.id, null);
+  if (moi?.hote) { if (!passerLaMain()) { diffuser("etat", null); battre(true) } } else if (pres) diffuser("j/" + pres.id, null);
   const vieux = clients;
   clients = []; salle = null; vus.clear();
   setTimeout(() => vieux.forEach(c => { try { c.end() } catch {} }), 800);
